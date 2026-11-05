@@ -1,0 +1,115 @@
+{
+  "manifest_version": 1,
+  "type": "device",
+  "name": "Compteur P1 (DSMR)",
+  "description": {
+    "en": "Reads a P1/DSMR electricity meter (Landis+Gyr E360, Linky): power, energy, voltage and current.",
+    "fr": "Lit un compteur P1/DSMR (Landis+Gyr E360, Linky) : puissance, énergie, tension et courant."
+  },
+  "version": "1.0.0",
+  "docker_image": "linky-p1-gladys:1.0.0",
+  "gladys_version": ">=5.3.0",
+  "categories": ["energy"],
+  "keywords": ["linky", "p1", "dsmr", "e360", "compteur"],
+  "transports": ["local"],
+  "config_schema": [
+    {
+      "key": "intro",
+      "type": "section",
+      "label": { "en": "How the meter is read", "fr": "Lecture du compteur" },
+      "description": {
+        "en": "The meter's P1 port is a serial port: a reader turns it into something on your network. Choose the matching source: TCP for a reader exposing the raw telegram, MQTT for an ESP/ESPHome/dsmr-reader publishing a topic, HTTP for a URL returning the telegram or JSON. Gladys needs Gladys 5.3 or newer to build the consumption curve from the index.",
+        "fr": "Le port P1 du compteur est un port série : un lecteur le rend accessible sur le réseau. Choisissez la source correspondante : TCP pour un lecteur qui expose le télégramme brut, MQTT pour un ESP/ESPHome/dsmr-reader qui publie un topic, HTTP pour une URL renvoyant le télégramme ou du JSON. Gladys 5.3 ou supérieur est requis pour construire la courbe de consommation à partir de l'index."
+      },
+      "links": [
+        {
+          "url": "https://www.gladysassistant.com/docs/",
+          "label": { "en": "Gladys documentation", "fr": "Documentation Gladys" }
+        }
+      ]
+    },
+    {
+      "key": "source_type",
+      "type": "select",
+      "label": { "en": "Source type", "fr": "Type de source" },
+      "required": true,
+      "default": "tcp",
+      "options": [
+        { "value": "tcp", "label": { "en": "TCP (raw telegram)", "fr": "TCP (télégramme brut)" } },
+        { "value": "mqtt", "label": { "en": "MQTT topic", "fr": "Topic MQTT" } },
+        { "value": "http", "label": { "en": "HTTP (URL)", "fr": "HTTP (URL)" } }
+      ]
+    },
+    {
+      "key": "host",
+      "type": "string",
+      "label": { "en": "Reader address", "fr": "Adresse du lecteur" },
+      "description": {
+        "en": "IP address or hostname of the reader (TCP, MQTT), or the full URL (HTTP).",
+        "fr": "Adresse IP ou nom d'hôte du lecteur (TCP, MQTT), ou l'URL complète (HTTP)."
+      },
+      "placeholder": { "en": "e.g. 192.168.1.60 or http://192.168.1.60/p1", "fr": "ex. 192.168.1.60 ou http://192.168.1.60/p1" },
+      "required": true
+    },
+    {
+      "key": "port",
+      "type": "number",
+      "label": { "en": "Port (0 = default)", "fr": "Port (0 = par défaut)" },
+      "description": {
+        "en": "TCP 23, MQTT 1883, HTTP taken from the URL when left at 0.",
+        "fr": "TCP 23, MQTT 1883, HTTP pris dans l'URL si laissé à 0."
+      },
+      "required": false,
+      "default": 0,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "mqtt_topic",
+      "type": "string",
+      "label": { "en": "MQTT topic", "fr": "Topic MQTT" },
+      "description": {
+        "en": "Topic carrying the telegram or a JSON payload (wildcards allowed). MQTT source only.",
+        "fr": "Topic portant le télégramme ou un payload JSON (génériques autorisés). Source MQTT uniquement."
+      },
+      "placeholder": { "en": "e.g. tele/linky/telegram", "fr": "ex. tele/linky/telegram" },
+      "required": false
+    },
+    {
+      "key": "mqtt_username",
+      "type": "string",
+      "label": { "en": "MQTT username", "fr": "Utilisateur MQTT" },
+      "required": false
+    },
+    {
+      "key": "mqtt_password",
+      "type": "secret",
+      "label": { "en": "MQTT password", "fr": "Mot de passe MQTT" },
+      "required": false
+    },
+    {
+      "key": "poll_frequency",
+      "type": "number",
+      "label": { "en": "Read interval (s)", "fr": "Intervalle de lecture (s)" },
+      "description": {
+        "en": "HTTP source: how often the URL is polled. Every source: how often the data flow is checked (a meter silent for 5x this delay is flagged unreachable).",
+        "fr": "Source HTTP : fréquence d'interrogation de l'URL. Toutes sources : fréquence de contrôle du flux (un compteur silencieux pendant 5x ce délai est signalé injoignable)."
+      },
+      "required": false,
+      "default": 60,
+      "min": 60,
+      "max": 3600
+    }
+  ],
+  "actions": [
+    {
+      "key": "test_connection",
+      "label": { "en": "Test the connection", "fr": "Tester la connexion" },
+      "description": {
+        "en": "Reads the meter for a few seconds and reports power, energy and voltage.",
+        "fr": "Lit le compteur pendant quelques secondes et affiche puissance, énergie et tension."
+      },
+      "timeout_seconds": 30
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "gladys-integration-linky-p1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gladys Assistant external integration for P1/DSMR electricity meters (Landis+Gyr E360, Linky, Fluvius...).",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test",
+    "build:image": "node scripts/build.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@gladysassistant/integration-sdk": "^0.16.0",
+    "mqtt": "^5.10.3"
+  },
+  "license": "Apache-2.0"
+}

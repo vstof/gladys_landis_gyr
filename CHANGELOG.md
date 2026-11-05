@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this integration are documented here.
+
+## [Unreleased]
+
+### Added
+
+- Initial release: read-only driver for P1/DSMR electricity meters
+  (Landis+Gyr E360-3P, Linky, Fluvius...).
+- Three sources selected in the configuration: TCP (raw telegram stream), MQTT
+  (topic carrying a telegram or JSON) and HTTP (polled URL).
+- DSMR parser: values and units, per-phase voltage/current, hex identifiers,
+  JSON keyed by OBIS code and JSON with friendly aliases.
+- Features: consumed and produced power (W), consumed and produced energy
+  indices (kWh), voltage and current per phase (V/A), active tariff, meter id.
+- Tier (HP/HC) and total indices are never published together, so the derived
+  consumptions cannot overlap.
+- 30-minute consumption curve computed by Gladys from the published index;
+  30-minute production curve computed by the integration (window state kept in
+  `/data/linky-p1-production.json`).
+- 30-second publishing throttle and 30-minute heartbeat, to keep a
+  per-second meter from flooding the state history.
+- Liveness: a source error or a silent reader is reported to Gladys as an
+  unreachable meter, in French and English.
+- `test_connection` action: opens the configured source and reports what it read.
