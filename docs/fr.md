@@ -1,113 +1,112 @@
-# Compteur P1 / DSMR pour Gladys Assistant
+# P1 / DSMR meter for Gladys Assistant
 
-Intégration externe qui lit un compteur électrique par son **port P1** (DSMR) :
-**Landis+Gyr E360-3P**, **Linky**, compteurs Fluvius/ORES…, via un lecteur sur
-votre réseau (TCP, MQTT ou HTTP).
+External integration that reads an electricity meter through its **P1 port**
+(DSMR): **Landis+Gyr E360-3P**, **Linky**, Fluvius/ORES meters…, via a reader
+on your network (TCP, MQTT or HTTP).
 
-## Ce que l'intégration donne
+## What the integration provides
 
-| Donnée | Feature Gladys | Historique |
+| Data | Gladys feature | History |
 |---|---|---|
-| Puissance consommée (W) | `Puissance consommée` | ✅ (1 point / 30 s max) |
-| Puissance produite (W) | `Puissance produite` | ✅ |
-| Énergie consommée (kWh) | `Index consommation HP/HC` | ✅ **courbe 30 min calculée par Gladys** |
-| Énergie produite (kWh) | `Index production HP/HC` | ✅ **courbe 30 min calculée par l'intégration** |
-| Tension L1/L2/L3 (V) | `Tension L1..L3` | lecture en direct |
-| Courant L1/L2/L3 (A) | `Courant L1..L3` | lecture en direct |
-| Tarif actif | `Tarif actif` (Tarif 1 HP / Tarif 2 HC) | lecture en direct |
-| Identifiant compteur | `Identifiant compteur` | lecture en direct |
+| Power consumed (W) | `Puissance consommée` | ✅ (at most 1 point / 30 s) |
+| Power produced (W) | `Puissance produite` | ✅ |
+| Energy consumed (kWh) | `Index consommation HP/HC` | ✅ **30-min curve computed by Gladys** |
+| Energy produced (kWh) | `Index production HP/HC` | ✅ **30-min curve computed by the integration** |
+| Voltage L1/L2/L3 (V) | `Tension L1..L3` | live reading |
+| Current L1/L2/L3 (A) | `Courant L1..L3` | live reading |
+| Active tariff | `Tarif actif` (Tarif 1 peak / Tarif 2 off-peak) | live reading |
+| Meter identifier | `Identifiant compteur` | live reading |
 
-Le compteur n'a **aucune commande** : tout est en lecture.
+The meter exposes **no commands**: everything is read-only.
 
-### Historique : qui calcule quoi ?
+### History: who computes what?
 
-- **Consommation 30 min** : publiée automatiquement par **Gladys** à partir de
-  l'index que publie l'intégration (il crée la feature `Index … (consumption)`
-  quand vous créez l'appareil, puis calcule les écarts toutes les 30 minutes).
-  C'est Gladys 5.3 ou supérieur qui sait faire — d'où `gladys_version: ">=5.3.0"`.
-- **Production 30 min** : Gladys ne dérive pas les index de production, alors
-  l'intégration clôt elle-même chaque fenêtre de 30 minutes (état persisté dans
-  `/data/linky-p1-production.json`) et publie le delta à la fermeture.
+- **30-minute consumption**: published automatically by **Gladys** from the
+  index published by the integration (it creates the `Index … (consumption)`
+  feature when you create the device, then computes the deltas every 30
+  minutes). This requires Gladys 5.3 or newer — hence `gladys_version: ">=5.3.0"`.
+- **30-minute production**: Gladys derives no curve from a production index, so
+  the integration closes each 30-minute window itself (state persisted in
+  `/data/linky-p1-production.json`) and publishes the delta when it closes.
 
-### Indices HP/HC et index total
+### HP/HC tiers and the total index
 
-Le télégramme porte parfois `1-0:1.8.1` (HP) **et** `1-0:1.8.0` (total). Les
-publier tous les deux ferait deux courbes qui se recouvrent → **consommation
-comptée deux fois** dans les tableaux de bord. Règle appliquée :
+The telegram may carry `1-0:1.8.1` (peak) **and** `1-0:1.8.0` (total). Publishing
+both creates two overlapping curves → **energy counted twice** in the
+dashboards. Rule applied:
 
-- si les indices par tarif existent → seuls eux sont publiés (leur somme est le total) ;
-- sinon → l'index total est publié.
+- when tier indices exist, only they are published (their sum *is* the total);
+- otherwise the total index is published.
 
-## Prérequis
+## Requirements
 
-1. **Un lecteur P1** : le port P1 du compteur est un port série (3,3 V /
-   5 V selon le profil), il ne se branche pas sur Gladys directement. Un
-   lecteur le transforme en données réseau :
-   - **ESP32 / ESP-DSMR / ESPHome** qui publie un topic MQTT → source **MQTT** ;
-   - **dsmr-reader** ou un bridge P1 qui expose le flux TCP → source **TCP** ;
-   - un boîtier qui sert le télégramme (ou du JSON) via une URL → source **HTTP**.
-2. **Gladys 5.3 ou supérieur**, avec accès au socket Docker.
-3. Le lecteur et Gladys sur le **même réseau** que le compteur.
+1. **A P1 reader**: the P1 port of the meter is a serial port (3.3 V / 5 V
+   depending on the profile); it does not plug into Gladys directly. A reader
+   turns it into network data:
+   - **ESP32 / ESP-DSMR / ESPHome** publishing an MQTT topic → **MQTT** source;
+   - **dsmr-reader** or a P1 bridge exposing the stream → **TCP** source;
+   - a box serving the telegram (or JSON) at a URL → **HTTP** source.
+2. **Gladys 5.3 or newer**, with access to the Docker socket.
+3. The reader and Gladys on the **same network** as the meter.
 
 ## Configuration
 
-| Champ | Rôle |
+| Field | Role |
 |---|---|
-| **Type de source** | `TCP`, `MQTT` ou `HTTP` |
-| **Adresse du lecteur** | IP/hôte (TCP, MQTT) ou URL complète (HTTP) |
-| **Port** | `0` = défaut (TCP 23, MQTT 1883 ; HTTP pris dans l'URL) |
-| **Topic MQTT** | topic portant le télégramme ou un JSON (génériques `+`/`#` acceptés) |
-| **Utilisateur / mot de passe MQTT** | si le broker est protégé |
-| **Intervalle de lecture (s)** | HTTP : fréquence d'interrogation ; toutes sources : contrôle du flux (un compteur silencieux 5× ce délai est signalé injoignable) |
+| **Source type** | `TCP`, `MQTT` or `HTTP` |
+| **Reader address** | IP/hostname (TCP, MQTT) or full URL (HTTP) |
+| **Port** | `0` = default (TCP 23, MQTT 1883; HTTP comes from the URL) |
+| **MQTT topic** | topic carrying the telegram or a JSON payload (`+`/`#` allowed) |
+| **MQTT username / password** | when the broker requires them |
+| **Read interval (s)** | HTTP: polling rate; every source: liveness check (a meter silent for 5× this delay is flagged unreachable) |
 
-Bouton **« Tester la connexion »** : ouvre la source pendant ~12 s et affiche
-la puissance, l'énergie et la tension lues — c'est le plus rapide pour valider
-une IP, un topic ou une URL.
+The **"Test the connection"** button opens the source for ~12 s and shows the
+power, energy and voltage it read — the fastest way to validate an IP, a topic
+or a URL.
 
-### Formats de payload acceptés
+### Accepted payload formats
 
-La source envoie un texte ; trois formes sont reconnues :
+The source sends text; three shapes are recognized:
 
-1. **Télégramme DSMR brut** (celui du port P1, avec ou sans ligne de CRC) ;
-2. **JSON dont les clés sont des codes OBIS** : `{ "1-0:1.7.0": 312, "1-0:1.8.1": 123.4 }` ;
-3. **JSON avec des noms courants** : `power_consumption`, `power_production`,
+1. **A raw DSMR telegram** (the one from the P1 port, with or without the CRC line);
+2. **JSON keyed by OBIS code**: `{ "1-0:1.7.0": 312, "1-0:1.8.1": 123.4 }`;
+3. **JSON with friendly names**: `power_consumption`, `power_production`,
    `energy_consumption`, `energy_production`, `voltage_l1`, `current_l1`,
    `tariff`, `meter_id`…
 
-Attention : un JSON **sans unité** est pris tel quel dans l'unité cible
-(W pour la puissance, kWh pour l'énergie). Si votre module publie des kW,
-multipliez par 1000 avant.
+Caution: a JSON **without a unit** is taken as-is in the target unit (W for
+power, kWh for energy). If your module publishes kW, multiply by 1000 first.
 
 ## Installation
 
 ```bash
-git clone <ce-dépôt> linky-p1 && cd linky-p1
-npm run build:image     # docker build + étiquette io.gladysassistant.manifest
+git clone <this-repo> linky-p1 && cd linky-p1
+npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
-Puis Gladys → **Intégrations → Installer une intégration → Mode développeur** →
-image `linky-p1-gladys:1.0.0`. Renseignez la source, cliquez sur
-**« Tester la connexion »**, puis créez l'appareil **« Compteur P1 (Linky) »**
-en Découverte et placez-le dans une pièce.
+Then Gladys → **Integrations → Install an integration → Developer mode** →
+image `linky-p1-gladys:1.0.0`. Fill in the source, click
+**"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
+from Discovery and place it in a room.
 
-> Sans l'étiquette du manifeste, l'installation échoue avec `MANIFEST_NOT_FOUND`
-> : c'est le rôle du script `npm run build:image`.
+> Without the manifest label, installation fails with `MANIFEST_NOT_FOUND`:
+> that is what `npm run build:image` is for.
 
-## Dépannage
+## Troubleshooting
 
-| Symptôme | Cause probable |
+| Symptom | Likely cause |
 |---|---|
-| « Tester la connexion » : aucune donnée reçue | Mauvaise IP/port, topic MQTT faux, URL erronée, ou le lecteur n'est pas allumé |
-| Statut « Compteur injoignable » | Plus de flux depuis 5× l'intervalle : vérifier le lecteur et le câble P1 |
-| Aucune valeur connue dans le payload | Le JSON utilise un nom que l'intégration ne connaît pas : ouvrez un ticket avec un exemple de payload |
-| Puissance nulle mais index qui monte | Normal : la puissance instantanée est à 0 W au moment de la lecture |
-| Index HP/HC absents | Le compteur est en tarif unique et ne publie pas ces indices : l'index total prend le relais |
-| Courbe de consommation absente | Gladys < 5.3, ou la feature `… (consumption)` n'a pas été créée : recréez l'appareil depuis la Découverte |
+| "Test the connection": no data received | Wrong IP/port, wrong MQTT topic, wrong URL, or the reader is off |
+| "Compteur injoignable" (meter unreachable) status | No data for 5× the interval: check the reader and the P1 cable |
+| No known value in the payload | The JSON uses a name the integration does not recognize: open an issue with a sample payload |
+| Zero power but a rising index | Normal: the instantaneous power was 0 W at the time of the reading |
+| No HP/HC indices | The meter uses a single tariff and does not report them: the total index takes over |
+| No consumption curve | Gladys < 5.3, or the `… (consumption)` feature was not created: recreate the device from Discovery |
 
-## Limites
+## Limits
 
-- **Pas de commande** : le port P1 est en lecture seule.
-- **Pas de vérification de checksum** : le CRC du télégramme est détecté mais
-  non recalculé (un lecteur défaillant reste détectable par le statut).
-- Les fenêtres de production perdues à l'arrêt (au plus une) ne sont pas
-  recomposées : elles repartent proprement au prochain redémarrage.
+- **No commands**: the P1 port is read-only.
+- **No checksum verification**: the telegram CRC is detected but not recomputed
+  (a failing reader is still visible through the status).
+- Production windows lost on shutdown (at most one) are not rebuilt: they
+  restart cleanly on the next boot.

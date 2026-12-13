@@ -1,0 +1,82 @@
+{
+  "skills": {
+    "docker-build-strategies": {
+      "commit": "8dda0341f9789928a2bc94d76b5fa822500ad830",
+      "computedHash": "0b6b2ea39f0899c4f45aaf79f2e37c33fd54ae57d0529f2b0c1a7bf0ae799ccb",
+      "skillPath": "skills/docker-build-strategies/SKILL.md",
+      "source": "docker/skills",
+      "sourceType": "github"
+    },
+    "node": {
+      "commit": "8d7987af40889c796541ac44b44864cb27de83a8",
+      "computedHash": "00efdd7392ec937a8db0a33f5562a74af20e67504002ad18c83996b1726596e6",
+      "skillPath": "skills/node/SKILL.md",
+      "source": "mcollina/skills",
+      "sourceType": "github"
+    },
+    "ponytail": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-audit": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "20dca08a5d047285c61702d496317eb84f501bbd573a45f3c8f93fdb3cecde4c",
+      "skillPath": "skills/ponytail-audit/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-debt": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "6bcafbbd5d7ab3c09fbe1b040c2c8f3d0aae3c7e6e24339be253af354ab5cacd",
+      "skillPath": "skills/ponytail-debt/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-gain": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "8dc7d5a5314e0720ff2e2b740486314b4607765181ede820f6b7e86a3d5fd814",
+      "skillPath": "skills/ponytail-gain/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-help": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "9e9a4a4b9a6f2b10d136e3336f06ed8cbcde047c96e585b010d5e2ca2df15bbd",
+      "skillPath": "skills/ponytail-help/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-review": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "d3129d8175cfd80911ffae9c0ee8685688a679dbe5c02428fc2bbce6de8e900d",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-task-to-pr": {
+      "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "computedHash": "5a84266856443249609b9901f30fc5e9c9c9dfc8b00769e2aec54026c88766ba",
+      "skillPath": "skills/ponytail-task-to-pr/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "technical-writing": {
+      "commit": "d6c17be81adad54ee9b0fc90af54e3817846011d",
+      "computedHash": "b11a3fc8b32b1f6eb7478d9d4baff76e88a23a2d585099de39865bf7dd72a6a2",
+      "skillPath": "plugins/technical-writer/skills/technical-writing/SKILL.md",
+      "source": "riekelt/technical-writer",
+      "sourceType": "github"
+    },
+    "writing-changelogs": {
+      "commit": "d6c17be81adad54ee9b0fc90af54e3817846011d",
+      "computedHash": "189a8b60293de1849905a73dd429dc33282a30142cbfa9229d74f8b02a7bfc95",
+      "skillPath": "plugins/technical-writer/skills/writing-changelogs/SKILL.md",
+      "source": "riekelt/technical-writer",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

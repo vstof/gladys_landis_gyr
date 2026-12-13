@@ -1,78 +1,77 @@
 # Gladys Linky P1
 
-Intégration externe **Gladys Assistant** pour compteurs électriques parlant
-**P1 / DSMR** : **Landis+Gyr E360-3P**, **Linky**, compteurs Fluvius/ORES…
+External **Gladys Assistant** integration for electricity meters that speak
+**P1 / DSMR**: **Landis+Gyr E360-3P**, **Linky**, Fluvius/ORES meters…
 
-- Sources : **TCP** (télégramme brut), **MQTT** (topic), **HTTP** (URL) — les
-  trois sont supportées, choisies dans la configuration.
-- Données : puissance consommée **et** produite (W), indices d'énergie
-  consommée **et** produite (kWh), tension et courant par phase (V/A), tarif
-  actif, identifiant compteur.
-- Historique : la **consommation 30 min** est calculée par Gladys à partir de
-  l'index publié ; la **production 30 min** est calculée par l'intégration.
+- Sources: **TCP** (raw telegram), **MQTT** (topic), **HTTP** (URL) — all three
+  are supported and selected in the configuration.
+- Data: consumed **and** produced power (W), consumed **and** produced energy
+  indices (kWh), per-phase voltage and current (V/A), active tariff, meter ID.
+- History: the **30-minute consumption** is computed by Gladys from the
+  published index; the **30-minute production** is computed by the integration.
 
-📖 Documentation utilisateur : [`docs/fr.md`](docs/fr.md) (FR) · [`docs/en.md`](docs/en.md) (EN)
+📖 User documentation: [`docs/en.md`](docs/en.md) · [`docs/fr.md`](docs/fr.md)
 
-## Développement
+## Development
 
 ```bash
 npm install
-npm test        # node --test, aucun accès réseau
+npm test        # node --test, no network access
 ```
 
-Architecture :
+Architecture:
 
 ```
-index.js                     câblage du SDK + cycle de vie des sources
-src/config.js                DEFAULT_CONFIG + normalisation
-src/dsmr.js                  parseur DSMR/JSON -> "readings" normalisés
-src/production.js            fenêtres de production de 30 min (+ persistance /data)
-src/probe.js                 action « Tester la connexion »
-src/sources/tcp.js           flux TCP, reconnexion avec backoff
-src/sources/mqtt.js          abonnement MQTT (client mqtt)
-src/sources/http.js          polling HTTP(S)
-src/sources/index.js         fabrique de source selon la configuration
-src/devices/index.js         registre des appareils
-src/devices/meter.js         le compteur : features, publication, statut, action
-gladys-assistant-integration.json   manifeste
+index.js                     SDK wiring + source lifecycle
+src/config.js                DEFAULT_CONFIG + normalization
+src/dsmr.js                  DSMR/JSON parser -> normalized "readings"
+src/production.js            30-minute production windows (+ /data persistence)
+src/probe.js                 "Test the connection" action
+src/sources/tcp.js           TCP stream, reconnection with backoff
+src/sources/mqtt.js          MQTT subscription (mqtt client)
+src/sources/http.js          HTTP(S) polling
+src/sources/index.js         source factory based on configuration
+src/devices/index.js         device registry
+src/devices/meter.js         the meter: features, publishing, status, action
+gladys-assistant-integration.json   manifest
 test/                        43 tests
 ```
 
-## Construire et installer
+## Build and install
 
 ```bash
-npm run build:image     # docker build + étiquette io.gladysassistant.manifest
+npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
-Puis Gladys → **Intégrations → Installer une intégration → Mode développeur →**
+Then Gladys → **Integrations → Install an integration → Developer mode →**
 image `linky-p1-gladys:1.0.0`.
 
-## Protocole lu
+## Protocol read
 
-| OBIS | Signification | Feature |
+| OBIS | Meaning | Feature |
 |---|---|---|
-| `1-0:1.7.0` | puissance instantanée appelée (kW → W) | `Puissance consommée` |
-| `1-0:2.7.0` | puissance instantanée injectée | `Puissance produite` |
-| `1-0:1.8.1` / `1-0:1.8.2` | index appelés HP / HC (kWh) | `Index consommation …` |
-| `1-0:1.8.0` | index appelé total (kWh) | `Index consommation (total)` |
-| `1-0:2.8.1` / `1-0:2.8.2` / `1-0:2.8.0` | index injectés | `Index production …` |
-| `1-0:32.7.x` | tension phase x+1 (V) | `Tension L1..L3` |
-| `1-0:52.7.x` | courant phase x+1 (A) | `Courant L1..L3` |
-| `0-0:96.14.0` | tarif actif | `Tarif actif` |
-| `0-0:96.1.1` | identifiant compteur | `Identifiant compteur` |
+| `1-0:1.7.0` | instantaneous power imported (kW → W) | `Puissance consommée` |
+| `1-0:2.7.0` | instantaneous power exported | `Puissance produite` |
+| `1-0:1.8.1` / `1-0:1.8.2` | peak / off-peak imported indices (kWh) | `Index consommation …` |
+| `1-0:1.8.0` | total imported index (kWh) | `Index consommation (total)` |
+| `1-0:2.8.1` / `1-0:2.8.2` / `1-0:2.8.0` | exported indices | `Index production …` |
+| `1-0:32.7.x` | voltage of phase x+1 (V) | `Tension L1..L3` |
+| `1-0:52.7.x` | current of phase x+1 (A) | `Courant L1..L3` |
+| `0-0:96.14.0` | active tariff | `Tarif actif` |
+| `0-0:96.1.1` | meter identifier | `Identifiant compteur` |
 
-Les JSON publiés par les firmwares tiers sont aussi acceptés (clés OBIS ou
-noms courants, voir la doc utilisateur).
+JSON payloads published by third-party firmware are also accepted (OBIS keys or
+common aliases, see the user documentation).
 
-## Validation du manifeste
+## Manifest validation
 
 ```bash
 npx github:GladysAssistant/integration-store --skip-image-check .
 ```
 
-`--skip-image-check` est attendu : l'image est construite localement et
-installée par son nom (mode développeur), elle n'est pas publiée sur le store.
+`--skip-image-check` is expected: the image is built locally and installed by
+name (developer mode); it is not published on the store.
 
-## Licence
+## License
 
-Apache-2.0. Gladys Assistant est également sous licence Apache-2.0.
+Apache-2.0. Gladys Assistant is also licensed under Apache-2.0.
