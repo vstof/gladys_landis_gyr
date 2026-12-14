@@ -104,7 +104,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode →**
-image `linky-p1-gladys:1.2.0`.
+image `ghcr.io/vstof/gladys-linky-p1:1.2.0`.
 
 ## Protocol read
 
