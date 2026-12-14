@@ -85,7 +85,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `linky-p1-gladys:1.1.0`. Fill in the source, press
+image `linky-p1-gladys:1.2.0`. Fill in the source, press
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and put it in a room.
 
@@ -134,7 +134,7 @@ The energy statistics are kept in `/data/linky-p1-stats.json` (rolling history:
 
 **Solar production is optional.** A P1 meter measures the grid exchange, not
 the roof. To get exact autoconsumption and the solar series, enable MQTT
-publishing in the **Huawei SUN2000** integration (v1.12+), then set **Solar
+publishing in the **Huawei SUN2000** integration (v1.13+), then set **Solar
 input = MQTT** here with the same topic (default `gladys/solar/huawei`). Any
 HTTP URL returning `{"power": W}` or `{"total": kWh}` works too. Without a
 solar input the solar-dependent tiles are omitted and the chart shows grid and

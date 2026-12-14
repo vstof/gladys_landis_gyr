@@ -85,7 +85,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `linky-p1-gladys:1.1.0`. Fill in the source, click
+image `linky-p1-gladys:1.2.0`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
@@ -136,7 +136,7 @@ totaux, 40 jours de détail horaire).
 
 **La production solaire est optionnelle.** Un compteur P1 mesure les échanges
 avec le réseau, pas la toiture. Pour obtenir une autoconsommation exacte, activez
-la publication MQTT dans l'intégration **Huawei SUN2000** (v1.12+), puis choisissez
+la publication MQTT dans l'intégration **Huawei SUN2000** (v1.13+), puis choisissez
 **Entrée solaire = MQTT** ici avec le même topic (par défaut
 `gladys/solar/huawei`). Toute URL HTTP renvoyant `{"power": W}` ou
 `{"total": kWh}` convient aussi. Sans entrée solaire, les tuiles correspondantes

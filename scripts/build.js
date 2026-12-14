@@ -6,7 +6,7 @@
 // would produce an image Gladys refuses with MANIFEST_NOT_FOUND.
 //
 //   npm run build:image              # builds manifest.docker_image
-//   node scripts/build.js me/linky:1.1.0
+//   node scripts/build.js me/linky:1.2.0
 //
 // Windows: the JSON contains double quotes (and spaces). Letting the shell or
 // cmd.exe re-interpret them silently strips the quotes around bare words,

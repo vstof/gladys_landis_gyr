@@ -2,7 +2,13 @@
 
 All notable changes to this integration are documented here.
 
-## [Unreleased]
+## [1.2.0]
+
+### Fixed
+
+- Docker image manifest label is escaped correctly on Windows and verified
+  after build: installs no longer fail with `INVALID_MANIFEST`.
+- `npm run publish:image` builds and pushes a multi-arch image with that label.
 
 ### Added
 
