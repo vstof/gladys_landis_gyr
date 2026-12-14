@@ -13,6 +13,13 @@ export const DEFAULT_CONFIG = {
   // Seconds between two reads for the HTTP source, and the cadence at which
   // the liveness of the push sources (TCP / MQTT) is checked.
   poll_frequency: 60,
+  // Optional solar production input: the P1 meter cannot see the roof, so the
+  // huawei-sun2000 integration publishes its production on MQTT for us.
+  solar_input: 'none', // 'none' | 'mqtt' | 'http'
+  solar_mqtt_host: '', // empty + MQTT meter source => reuse `host`
+  solar_mqtt_port: 1883,
+  solar_mqtt_topic: 'gladys/solar/huawei',
+  solar_http_url: '',
 };
 
 // Default port of each source when the user leaves `port` at 0.
@@ -25,6 +32,8 @@ export const SOURCE_PORTS = { tcp: 23, mqtt: 1883, http: 80 };
 export function normalizeConfig(raw = {}) {
   const sourceType = ['tcp', 'http', 'mqtt'].includes(raw.source_type) ? raw.source_type : DEFAULT_CONFIG.source_type;
   const port = Number(raw.port ?? DEFAULT_CONFIG.port);
+  const solarPort = Number(raw.solar_mqtt_port ?? DEFAULT_CONFIG.solar_mqtt_port);
+  const solarInput = ['mqtt', 'http'].includes(raw.solar_input) ? raw.solar_input : 'none';
   return {
     ...DEFAULT_CONFIG,
     ...raw,
@@ -36,5 +45,12 @@ export function normalizeConfig(raw = {}) {
     // Never logged: only used to open the broker session.
     mqtt_password: String(raw.mqtt_password ?? DEFAULT_CONFIG.mqtt_password),
     poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
+    solar_input: solarInput,
+    solar_mqtt_host:
+      String(raw.solar_mqtt_host ?? DEFAULT_CONFIG.solar_mqtt_host).trim() ||
+      (sourceType === 'mqtt' && solarInput === 'mqtt' ? String(raw.host ?? '').trim() : ''),
+    solar_mqtt_port: Number.isFinite(solarPort) && solarPort > 0 ? Math.min(solarPort, 65535) : DEFAULT_CONFIG.solar_mqtt_port,
+    solar_mqtt_topic: String(raw.solar_mqtt_topic ?? DEFAULT_CONFIG.solar_mqtt_topic).trim(),
+    solar_http_url: String(raw.solar_http_url ?? DEFAULT_CONFIG.solar_http_url).trim(),
   };
 }

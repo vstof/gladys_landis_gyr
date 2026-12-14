@@ -85,7 +85,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `linky-p1-gladys:1.0.0`. Fill in the source, press
+image `linky-p1-gladys:1.1.0`. Fill in the source, press
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and put it in a room.
 
@@ -110,3 +110,32 @@ from Discovery and put it in a room.
   recomputed (a failing reader is still visible through the status).
 - The production windows lost at shutdown (one at most) are not rebuilt: the
   next start opens a fresh window.
+
+## Counters, dashboards and solar production
+
+Four read-only kWh features count the **consumption and injection per tariff**
+(HP/T1, HC/T2) since the integration started; their history lives in Gladys.
+They are plain energy values, not indices, so no second consumption curve is
+derived from them.
+
+Three dashboard widgets are available:
+
+1. **P1 meter — Summary**: six tiles — live consumption and active tariff,
+   today's consumption/injection, today's peak power, total consumption HP/HC,
+   autoconsumption %, and the three phase voltages.
+2. **P1 meter — Phases A/B/C**: per-phase energy (hour by hour or last 7 days).
+   A P1 telegram has no per-phase energy register, so it integrates the measured
+   V × I between readings: an **estimate**, honest about offline gaps.
+3. **P1 meter — Energy**: a stacked bar chart over hours, days or months with
+   injection (negative), grid consumption and solar self-consumption.
+
+The energy statistics are kept in `/data/linky-p1-stats.json` (rolling history:
+400 days of totals, 40 days of hourly detail).
+
+**Solar production is optional.** A P1 meter measures the grid exchange, not
+the roof. To get exact autoconsumption and the solar series, enable MQTT
+publishing in the **Huawei SUN2000** integration (v1.12+), then set **Solar
+input = MQTT** here with the same topic (default `gladys/solar/huawei`). Any
+HTTP URL returning `{"power": W}` or `{"total": kWh}` works too. Without a
+solar input the solar-dependent tiles are omitted and the chart shows grid and
+injection only — no value is fabricated.

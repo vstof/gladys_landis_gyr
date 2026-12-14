@@ -26,6 +26,8 @@ import {
 } from '@gladysassistant/integration-sdk';
 import { toReadings, hasReadings } from '../dsmr.js';
 import { createProductionTracker, createFileStorage } from '../production.js';
+import { localDate, recordReading } from '../stats.js';
+import { getSolarSnapshot } from '../solar.js';
 import { probe, describeReadings } from '../probe.js';
 
 const DEVICE_TYPE = 'meter';
@@ -62,6 +64,10 @@ const FEATURE = {
   CURRENT_3: 'current_3',
   TARIFF: 'tariff',
   METER_ID: 'meter_id',
+  COUNTER_IMPORT_T1: 'counter_import_t1',
+  COUNTER_IMPORT_T2: 'counter_import_t2',
+  COUNTER_EXPORT_T1: 'counter_export_t1',
+  COUNTER_EXPORT_T2: 'counter_export_t2',
 };
 
 const TARIFF_OPTIONS = [
@@ -192,6 +198,42 @@ export function buildStates(ids, readings) {
 }
 
 /**
+ * @description The four per-tariff counters (kWh counted since the plugin
+ * started). A single-tariff meter's total is reported as T1.
+ * @param {object} ids
+ * @param {object} counters - `stats.counters`
+ */
+export function buildCounterStates(ids, counters) {
+  if (!counters) {
+    return [];
+  }
+  const value = (primary, secondary) => {
+    const kwh = counters[primary];
+    if (Number.isFinite(kwh) && kwh > 0) {
+      return kwh;
+    }
+    if (secondary && Number.isFinite(counters[secondary])) {
+      return counters[secondary];
+    }
+    return kwh;
+  };
+  const pairs = [
+    [FEATURE.COUNTER_IMPORT_T1, 'import_t1', 'import_total'],
+    [FEATURE.COUNTER_IMPORT_T2, 'import_t2', null],
+    [FEATURE.COUNTER_EXPORT_T1, 'export_t1', 'export_total'],
+    [FEATURE.COUNTER_EXPORT_T2, 'export_t2', null],
+  ];
+  const states = [];
+  for (const [key, primary, secondary] of pairs) {
+    const kwh = value(primary, secondary);
+    if (Number.isFinite(kwh)) {
+      states.push({ device_feature_external_id: ids.feature(key), state: kwh });
+    }
+  }
+  return states;
+}
+
+/**
  * @description Keep at most one state per feature every PUBLISH_THROTTLE_MS.
  * @param {Array<object>} states
  * @param {number} now
@@ -274,6 +316,20 @@ export const meter = {
       has_feedback: false,
       keep_history: true,
     });
+    // A plain kWh value (NOT an index): the core would otherwise derive a
+    // second consumption curve from it and double-count the meter's history.
+    const counter = (key, name) => ({
+      name,
+      external_id: ids.feature(key),
+      category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+      type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.ENERGY,
+      unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+      min: 0,
+      max: 100000000,
+      read_only: true,
+      has_feedback: false,
+      keep_history: true,
+    });
     const power = (key, name, category, type) => ({
       name,
       external_id: ids.feature(key),
@@ -324,6 +380,10 @@ export const meter = {
         productionWindow(FEATURE.PRODUCTION_T1, 'Production 30 min (HP / T1)'),
         productionWindow(FEATURE.PRODUCTION_T2, 'Production 30 min (HC / T2)'),
         productionWindow(FEATURE.PRODUCTION_TOTAL, 'Production 30 min (total)'),
+        counter(FEATURE.COUNTER_IMPORT_T1, 'Compteur consommation HP / T1'),
+        counter(FEATURE.COUNTER_IMPORT_T2, 'Compteur consommation HC / T2'),
+        counter(FEATURE.COUNTER_EXPORT_T1, 'Compteur injection HP / T1'),
+        counter(FEATURE.COUNTER_EXPORT_T2, 'Compteur injection HC / T2'),
         phase(FEATURE.VOLTAGE_1, 'Tension L1', DEVICE_FEATURE_TYPES.ENERGY_SENSOR.VOLTAGE, DEVICE_FEATURE_UNITS.VOLT, 500),
         phase(FEATURE.VOLTAGE_2, 'Tension L2', DEVICE_FEATURE_TYPES.ENERGY_SENSOR.VOLTAGE, DEVICE_FEATURE_UNITS.VOLT, 500),
         phase(FEATURE.VOLTAGE_3, 'Tension L3', DEVICE_FEATURE_TYPES.ENERGY_SENSOR.VOLTAGE, DEVICE_FEATURE_UNITS.VOLT, 500),
@@ -374,7 +434,35 @@ export const meter = {
     await reportConnection(gladys, true);
 
     const ids = gladys.externalIds(DEVICE_TYPE, PLATFORM_DEVICE_ID);
-    const states = applyThrottle(buildStates(ids, readings), now);
+    // Record the energy before building the states: the per-tariff counters
+    // are published in the same batch as the live readings.
+    const solar = getSolarSnapshot();
+    let counters = null;
+    try {
+      const recorded = await recordReading({
+        date: localDate(),
+        hour: new Date().getHours(),
+        now,
+        powerImport: readings.power.import,
+        powerExport: readings.power.export,
+        voltage: readings.voltage,
+        current: readings.current,
+        tariff: readings.tariff,
+        indices: {
+          import_t1: readings.energy.import.t1,
+          import_t2: readings.energy.import.t2,
+          import_total: readings.energy.import.total,
+          export_t1: readings.energy.export.t1,
+          export_t2: readings.energy.export.t2,
+          export_total: readings.energy.export.total,
+        },
+        solar: { power: solar.power, total: solar.total, daily: solar.daily },
+      });
+      counters = recorded.counters;
+    } catch (error) {
+      logger.debug(`Statistics update failed: ${error.message}`);
+    }
+    const states = applyThrottle([...buildStates(ids, readings), ...buildCounterStates(ids, counters)], now);
     if (states.length > 0) {
       await gladys.publishChangedStates(states, { heartbeat: HEARTBEAT_MS });
     }

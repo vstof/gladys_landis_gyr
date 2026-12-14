@@ -6,25 +6,49 @@
     "en": "Reads a P1/DSMR electricity meter (Landis+Gyr E360, Linky): power, energy, voltage and current.",
     "fr": "Lit un compteur P1/DSMR (Landis+Gyr E360, Linky) : puissance, énergie, tension et courant."
   },
-  "version": "1.0.0",
-  "docker_image": "linky-p1-gladys:1.0.0",
+  "version": "1.1.0",
+  "docker_image": "linky-p1-gladys:1.1.0",
   "gladys_version": ">=5.3.0",
   "categories": ["energy"],
   "keywords": ["linky", "p1", "dsmr", "e360", "compteur"],
   "transports": ["local"],
+  "widgets": [
+    {
+      "key": "p1_summary",
+      "label": { "en": "P1 meter — Summary", "fr": "Compteur P1 — Résumé" },
+      "icon": "activity",
+      "settings": []
+    },
+    {
+      "key": "p1_phases",
+      "label": { "en": "P1 meter — Phases A/B/C", "fr": "Compteur P1 — Phases A/B/C" },
+      "icon": "zap",
+      "settings": []
+    },
+    {
+      "key": "p1_energy",
+      "label": { "en": "P1 meter — Energy", "fr": "Compteur P1 — Énergie" },
+      "icon": "bar-chart-2",
+      "settings": []
+    }
+  ],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
       "label": { "en": "How the meter is read", "fr": "Lecture du compteur" },
       "description": {
-        "en": "The meter's P1 port is a serial port: a reader turns it into something on your network. Choose the matching source: TCP for a reader exposing the raw telegram, MQTT for an ESP/ESPHome/dsmr-reader publishing a topic, HTTP for a URL returning the telegram or JSON. Gladys needs Gladys 5.3 or newer to build the consumption curve from the index.",
-        "fr": "Le port P1 du compteur est un port série : un lecteur le rend accessible sur le réseau. Choisissez la source correspondante : TCP pour un lecteur qui expose le télégramme brut, MQTT pour un ESP/ESPHome/dsmr-reader qui publie un topic, HTTP pour une URL renvoyant le télégramme ou du JSON. Gladys 5.3 ou supérieur est requis pour construire la courbe de consommation à partir de l'index."
+        "en": "The meter's P1 port is a serial port: a reader turns it into something on your network. Choose the matching source: TCP for a reader exposing the raw telegram (also a meter plugged into the Raspberry Pi by USB and shared with ser2net), MQTT for an ESP/ESPHome/dsmr-reader publishing a topic, HTTP for a URL returning the telegram or JSON. Gladys 5.3 or newer is required to build the consumption curve from the index.",
+        "fr": "Le port P1 du compteur est un port série : un lecteur le rend accessible sur le réseau. Choisissez la source correspondante : TCP pour un lecteur qui expose le télégramme brut (également un compteur branché en USB sur le Raspberry Pi et partagé avec ser2net), MQTT pour un ESP/ESPHome/dsmr-reader qui publie un topic, HTTP pour une URL renvoyant le télégramme ou du JSON. Gladys 5.3 ou supérieur est requis pour construire la courbe de consommation à partir de l'index."
       },
       "links": [
         {
           "url": "https://www.gladysassistant.com/docs/",
           "label": { "en": "Gladys documentation", "fr": "Documentation Gladys" }
+        },
+        {
+          "url": "https://github.com/vstof/gladys_landis_gyr#direct-usb-connection-ser2net",
+          "label": { "en": "USB cable setup (ser2net)", "fr": "Câble USB (ser2net)" }
         }
       ]
     },
@@ -35,7 +59,7 @@
       "required": true,
       "default": "tcp",
       "options": [
-        { "value": "tcp", "label": { "en": "TCP (raw telegram)", "fr": "TCP (télégramme brut)" } },
+        { "value": "tcp", "label": { "en": "TCP (raw telegram / USB)", "fr": "TCP (télégramme brut / USB)" } },
         { "value": "mqtt", "label": { "en": "MQTT topic", "fr": "Topic MQTT" } },
         { "value": "http", "label": { "en": "HTTP (URL)", "fr": "HTTP (URL)" } }
       ]
@@ -45,8 +69,8 @@
       "type": "string",
       "label": { "en": "Reader address", "fr": "Adresse du lecteur" },
       "description": {
-        "en": "IP address or hostname of the reader (TCP, MQTT), or the full URL (HTTP).",
-        "fr": "Adresse IP ou nom d'hôte du lecteur (TCP, MQTT), ou l'URL complète (HTTP)."
+        "en": "IP address or hostname of the reader (TCP, MQTT), or of the Raspberry Pi sharing a USB meter with ser2net, or the full URL (HTTP).",
+        "fr": "Adresse IP ou nom d'hôte du lecteur (TCP, MQTT), ou du Raspberry Pi partageant un compteur USB avec ser2net, ou l'URL complète (HTTP)."
       },
       "placeholder": { "en": "e.g. 192.168.1.60 or http://192.168.1.60/p1", "fr": "ex. 192.168.1.60 ou http://192.168.1.60/p1" },
       "required": true
@@ -56,8 +80,8 @@
       "type": "number",
       "label": { "en": "Port (0 = default)", "fr": "Port (0 = par défaut)" },
       "description": {
-        "en": "TCP 23, MQTT 1883, HTTP taken from the URL when left at 0.",
-        "fr": "TCP 23, MQTT 1883, HTTP pris dans l'URL si laissé à 0."
+        "en": "TCP 23 (or the port exposed by ser2net), MQTT 1883, HTTP taken from the URL when left at 0.",
+        "fr": "TCP 23 (ou le port exposé par ser2net), MQTT 1883, HTTP pris dans l'URL si laissé à 0."
       },
       "required": false,
       "default": 0,
@@ -99,6 +123,66 @@
       "default": 60,
       "min": 60,
       "max": 3600
+    },
+    {
+      "key": "solar_intro",
+      "type": "section",
+      "label": { "en": "Solar production (optional)", "fr": "Production solaire (optionnel)" },
+      "description": {
+        "en": "A P1 meter measures grid import/export, not the roof. Enable this to receive the production of the Huawei SUN2000 integration over MQTT (enable its MQTT publishing) or from any HTTP URL. It powers the autoconsumption tile and the solar part of the stacked energy chart. Leave on None if you have no solar production.",
+        "fr": "Un compteur P1 mesure les échanges avec le réseau, pas la toiture. Activez cette option pour recevoir la production de l'intégration Huawei SUN2000 via MQTT (activez sa publication MQTT) ou depuis toute URL HTTP. Elle alimente la tuile d'autoconsommation et la part solaire du graphique d'énergie. Laissez sur Aucun si vous n'avez pas de production solaire."
+      }
+    },
+    {
+      "key": "solar_input",
+      "type": "select",
+      "label": { "en": "Solar input", "fr": "Entrée solaire" },
+      "required": false,
+      "default": "none",
+      "options": [
+        { "value": "none", "label": { "en": "None", "fr": "Aucune" } },
+        { "value": "mqtt", "label": { "en": "MQTT topic", "fr": "Topic MQTT" } },
+        { "value": "http", "label": { "en": "HTTP (URL)", "fr": "HTTP (URL)" } }
+      ]
+    },
+    {
+      "key": "solar_mqtt_host",
+      "type": "string",
+      "label": { "en": "Solar broker address", "fr": "Adresse du broker solaire" },
+      "description": {
+        "en": "Leave empty when the meter's MQTT source already points at the same broker.",
+        "fr": "Laissez vide quand la source MQTT du compteur pointe déjà sur le même broker."
+      },
+      "placeholder": { "en": "e.g. 192.168.1.10", "fr": "ex. 192.168.1.10" },
+      "required": false
+    },
+    {
+      "key": "solar_mqtt_port",
+      "type": "number",
+      "label": { "en": "Solar broker port", "fr": "Port du broker solaire" },
+      "required": false,
+      "default": 1883,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "solar_mqtt_topic",
+      "type": "string",
+      "label": { "en": "Solar topic", "fr": "Topic solaire" },
+      "placeholder": { "en": "gladys/solar/huawei", "fr": "gladys/solar/huawei" },
+      "required": false,
+      "default": "gladys/solar/huawei"
+    },
+    {
+      "key": "solar_http_url",
+      "type": "string",
+      "label": { "en": "Solar URL", "fr": "URL solaire" },
+      "description": {
+        "en": "HTTP source only: a URL returning a JSON with power (W) or total (kWh), or a plain number in W.",
+        "fr": "Source HTTP uniquement : une URL renvoyant un JSON avec power (W) ou total (kWh), ou un simple nombre en W."
+      },
+      "placeholder": { "en": "http://192.168.1.10/solar", "fr": "http://192.168.1.10/solar" },
+      "required": false
     }
   ],
   "actions": [

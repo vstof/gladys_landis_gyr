@@ -14,6 +14,8 @@ import { normalizeConfig } from './src/config.js';
 import { DEVICE_BLUEPRINTS, buildDiscoveredDevices, findBlueprintByDevice } from './src/devices/index.js';
 import { meter, resetMeterCache, setSourceStatus } from './src/devices/meter.js';
 import { createSource } from './src/sources/index.js';
+import { startSolarInput, stopSolarInput } from './src/solar.js';
+import { registerWidgets, WIDGET_KEYS } from './src/widgets/index.js';
 
 const gladys = new GladysIntegration();
 
@@ -60,6 +62,21 @@ function startSource() {
   }
 }
 
+function startSolar() {
+  stopSolarInput();
+  startSolarInput(config, {
+    onReading: () => {
+      // The summary's solar/autoconsumption tiles are computed from /data:
+      // nudge the core so they follow the production without waiting for TTL.
+      try {
+        gladys.requestWidgetRefresh(WIDGET_KEYS.summary);
+      } catch {
+        // fire-and-forget
+      }
+    },
+  });
+}
+
 // --- Discovery: Gladys asks for the list of devices --------------------------
 gladys.onScanRequest(async () => {
   logger.info('onScanRequest -> publishing the discovered meter');
@@ -75,6 +92,12 @@ gladys.onPoll(async (device) => {
     await blueprint.onPoll(gladys, config);
   }
 });
+
+// --- Dashboard widgets --------------------------------------------------------
+// Three widgets (see the manifest `widgets`): the six-tile summary, the
+// per-phase consumption and the stacked energy chart. They read the statistics
+// written by the meter (and the optional solar input), never the P1 port.
+registerWidgets(gladys);
 
 // --- Manifest actions: buttons in the Configuration screen -------------------
 for (const blueprint of DEVICE_BLUEPRINTS) {
@@ -92,6 +115,7 @@ gladys.onConfigUpdated(async (newConfig) => {
   // Restart the source: the address, the source type or the credentials may
   // all have changed.
   startSource();
+  startSolar();
 });
 
 // --- Connection lifecycle ----------------------------------------------------
@@ -101,6 +125,7 @@ gladys.on('connected', async () => {
     resetMeterCache();
     await gladys.publishDiscoveredDevices(buildDiscoveredDevices(gladys, config));
     startSource();
+    startSolar();
   } catch (error) {
     logger.error('Post-connection initialization failed', error);
     await gladys
@@ -114,12 +139,14 @@ gladys.on('connected', async () => {
 
 gladys.on('disconnected', () => {
   stopSource();
+  stopSolarInput();
 });
 
 // --- Graceful shutdown -------------------------------------------------------
 gladys.handleShutdown((signal) => {
   logger.info(`Received ${signal} -> graceful shutdown`);
   stopSource();
+  stopSolarInput();
 });
 
 // --- Startup -----------------------------------------------------------------

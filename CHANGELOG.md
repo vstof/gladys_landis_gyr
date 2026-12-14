@@ -24,3 +24,9 @@ All notable changes to this integration are documented here.
 - Liveness: a source error or a silent reader is reported to Gladys as an
   unreachable meter, in French and English.
 - `test_connection` action: opens the configured source and reports what it read.
+- Four per-tariff counter features (consumption / injection, HP / HC) and
+  `/data` statistics (daily, hourly, monthly, peak power, per-phase estimate).
+- Three dashboard widgets: six-tile summary, per-phase consumption chart and
+  hourly/daily/monthly stacked energy chart (injection, grid, solar).
+- Optional solar production input (MQTT topic or HTTP URL), for exact
+  autoconsumption and solar self-consumption when a solar inverter publishes it.

@@ -85,7 +85,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `linky-p1-gladys:1.0.0`. Fill in the source, click
+image `linky-p1-gladys:1.1.0`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
@@ -110,3 +110,35 @@ from Discovery and place it in a room.
   (a failing reader is still visible through the status).
 - Production windows lost on shutdown (at most one) are not rebuilt: they
   restart cleanly on the next boot.
+
+## Compteurs, tableaux de bord et production solaire
+
+Quatre fonctionnalités en lecture seule comptent la **consommation et l'injection
+par tarif** (HP/T1, HC/T2) depuis le démarrage de l'intégration ; leur historique
+est conservé par Gladys. Ce sont des valeurs d'énergie simples, pas des index :
+aucune courbe de consommation supplémentaire n'est dérivée.
+
+Trois widgets sont disponibles :
+
+1. **Compteur P1 — Résumé** : six tuiles — consommation instantanée et tarif
+   actif, conso/injection du jour, pic du jour, total HP/HC, taux
+   d'autoconsommation et tensions des trois phases.
+2. **Compteur P1 — Phases A/B/C** : énergie par phase (heure par heure ou 7
+   jours). Le télégramme P1 ne contient pas d'index d'énergie par phase :
+   l'intégration intègre la tension × courant entre deux relevés — une
+   **estimation**, sans inventer les périodes non observées.
+3. **Compteur P1 — Énergie** : graphique en barres empilées (heures, jours ou
+   mois) avec injection (négative), consommation du réseau et autoconsommation
+   solaire.
+
+Les statistiques sont conservées dans `/data/linky-p1-stats.json` (400 jours de
+totaux, 40 jours de détail horaire).
+
+**La production solaire est optionnelle.** Un compteur P1 mesure les échanges
+avec le réseau, pas la toiture. Pour obtenir une autoconsommation exacte, activez
+la publication MQTT dans l'intégration **Huawei SUN2000** (v1.12+), puis choisissez
+**Entrée solaire = MQTT** ici avec le même topic (par défaut
+`gladys/solar/huawei`). Toute URL HTTP renvoyant `{"power": W}` ou
+`{"total": kWh}` convient aussi. Sans entrée solaire, les tuiles correspondantes
+sont omises et le graphique n'affiche que réseau et injection — aucune valeur
+n'est inventée.

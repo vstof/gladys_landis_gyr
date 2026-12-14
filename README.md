@@ -4,11 +4,68 @@ External **Gladys Assistant** integration for electricity meters that speak
 **P1 / DSMR**: **Landis+Gyr E360-3P**, **Linky**, Fluvius/ORES meters…
 
 - Sources: **TCP** (raw telegram), **MQTT** (topic), **HTTP** (URL) — all three
-  are supported and selected in the configuration.
+  are supported and selected in the configuration. A meter plugged into the
+  Raspberry Pi by **USB** can be shared over TCP with `ser2net` (see below).
 - Data: consumed **and** produced power (W), consumed **and** produced energy
   indices (kWh), per-phase voltage and current (V/A), active tariff, meter ID.
 - History: the **30-minute consumption** is computed by Gladys from the
   published index; the **30-minute production** is computed by the integration.
+- Counters: **consumption and injection per tariff** (HP/HC) as read-only kWh
+  features, plus daily/hourly/monthly statistics kept under `/data`.
+- Dashboards: three widgets (six-tile summary, per-phase consumption, stacked
+  hourly/daily/monthly energy chart) with optional **solar production** fed over
+  MQTT by the Huawei SUN2000 integration (v1.12+).
+
+## Direct USB connection (ser2net)
+
+The integration runs in a container that cannot see `/dev/ttyUSB*`. If the meter
+is plugged into the Raspberry Pi with a **USB P1 cable**, expose the serial port
+over TCP from the host and select the **TCP** source — no code change needed.
+
+On the Pi:
+
+```bash
+sudo apt install -y ser2net
+ls -l /dev/serial/by-id/
+# e.g. usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0 -> ../../ttyUSB0
+```
+
+Identify the device with `dmesg -w` while plugging the cable in. Use the stable
+`/dev/serial/by-id/...` path, not `/dev/ttyUSB0`. For **ser2net 4.x**, append to
+`/etc/ser2net/ser2net.yaml` (on some distros `/etc/ser2net.yaml`):
+
+```yaml
+connection: &p1meter
+  accepter: tcp,23
+  connector: serialdev,/dev/serial/by-id/usb-FTDI_...,115200n81,local
+  timeout: 0
+  options:
+    kickolduser: true
+```
+
+For **ser2net 3.x**, add this line to `/etc/ser2net.conf` instead:
+
+```
+23: raw:0:/dev/serial/by-id/usb-FTDI_...:115200 8DATABITS NONE 1STOPBIT
+```
+
+Then start it and verify the telegrams arrive:
+
+```bash
+sudo usermod -aG dialout ser2net
+sudo systemctl restart ser2net
+nc <pi-ip> 23    # must print /ISk5... telegrams
+```
+
+In Gladys, choose **TCP**, set the reader address to the Pi's IP and the port to
+the one you exposed (23 above), then use **Test the connection**.
+
+- `115200n81` suits DSMR 4/5 (Landis+Gyr E360); use `9600n81` for Linky / DSMR 3.
+- No data? Add `dtr=on` to the connector — some P1 cables need DTR to power the
+  meter — and check that the cable is a proper P1/TTL adapter, not RS-232.
+- `kickolduser: true` lets the **Test the connection** button take over the port
+  from the running source.
+- ser2net has no authentication: keep the port firewalled to your LAN.
 
 📖 User documentation: [`docs/en.md`](docs/en.md) · [`docs/fr.md`](docs/fr.md)
 
@@ -26,8 +83,11 @@ index.js                     SDK wiring + source lifecycle
 src/config.js                DEFAULT_CONFIG + normalization
 src/dsmr.js                  DSMR/JSON parser -> normalized "readings"
 src/production.js            30-minute production windows (+ /data persistence)
+src/stats.js                 per-tariff counters, day/hour/month energy stats
+src/solar.js                 optional solar production input (MQTT / HTTP)
+src/widgets/                 the three dashboard widgets
 src/probe.js                 "Test the connection" action
-src/sources/tcp.js           TCP stream, reconnection with backoff
+src/sources/tcp.js           TCP stream (also the USB/ser2net bridge), reconnection with backoff
 src/sources/mqtt.js          MQTT subscription (mqtt client)
 src/sources/http.js          HTTP(S) polling
 src/sources/index.js         source factory based on configuration
@@ -44,7 +104,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode →**
-image `linky-p1-gladys:1.0.0`.
+image `linky-p1-gladys:1.1.0`.
 
 ## Protocol read
 
