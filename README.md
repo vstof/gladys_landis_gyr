@@ -12,9 +12,9 @@ External **Gladys Assistant** integration for electricity meters that speak
   published index; the **30-minute production** is computed by the integration.
 - Counters: **consumption and injection per tariff** (HP/HC) as read-only kWh
   features, plus daily/hourly/monthly statistics kept under `/data`.
-- Dashboards: three widgets (six-tile summary, per-phase consumption, stacked
+- Dashboards: two widgets (summary with the four meter indices, stacked
   hourly/daily/monthly energy chart) with optional **solar production** fed over
-  MQTT by the Huawei SUN2000 integration (v1.12+).
+  MQTT by the Huawei SUN2000 integration (v1.13+).
 
 ## Direct USB connection (ser2net)
 

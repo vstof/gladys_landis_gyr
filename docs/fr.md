@@ -118,16 +118,15 @@ par tarif** (HP/T1, HC/T2) depuis le démarrage de l'intégration ; leur histori
 est conservé par Gladys. Ce sont des valeurs d'énergie simples, pas des index :
 aucune courbe de consommation supplémentaire n'est dérivée.
 
-Trois widgets sont disponibles :
+Deux widgets sont disponibles :
 
-1. **Compteur P1 — Résumé** : six tuiles — consommation instantanée et tarif
-   actif, conso/injection du jour, pic du jour, total HP/HC, taux
-   d'autoconsommation et tensions des trois phases.
-2. **Compteur P1 — Phases A/B/C** : énergie par phase (heure par heure ou 7
-   jours). Le télégramme P1 ne contient pas d'index d'énergie par phase :
-   l'intégration intègre la tension × courant entre deux relevés — une
-   **estimation**, sans inventer les périodes non observées.
-3. **Compteur P1 — Énergie** : graphique en barres empilées (heures, jours ou
+1. **Compteur P1 — Résumé** : consommation instantanée et tarif actif,
+   conso/injection du jour, pic du jour, taux d'autoconsommation, tension L1,
+   et les quatre index du compteur — consommation HP/T1, consommation HC/T2,
+   production HP/T1 et production HC/T2 (affichés en quatre lignes nommées, car
+   Gladys limite la valeur d'une tuile à 12 caractères). Les milliers utilisent
+   une espace insécable fine et les décimales une virgule en français.
+2. **Compteur P1 — Énergie** : graphique en barres empilées (heures, jours ou
    mois) avec injection (négative), consommation du réseau et autoconsommation
    solaire.
 

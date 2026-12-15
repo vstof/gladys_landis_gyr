@@ -20,12 +20,6 @@
       "settings": []
     },
     {
-      "key": "p1_phases",
-      "label": { "en": "P1 meter — Phases A/B/C", "fr": "Compteur P1 — Phases A/B/C" },
-      "icon": "zap",
-      "settings": []
-    },
-    {
       "key": "p1_energy",
       "label": { "en": "P1 meter — Energy", "fr": "Compteur P1 — Énergie" },
       "icon": "bar-chart-2",

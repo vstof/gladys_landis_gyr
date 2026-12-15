@@ -387,6 +387,15 @@ export async function snapshot() {
   if (!counters.export_t1 && !counters.export_t2 && counters.export_total > 0) {
     counters.export_t1 = counters.export_total;
   }
+  // The absolute meter indices (not the counters since the plugin started),
+  // for the four-index row of the summary widget.
+  const indices = { ...data.last_index };
+  if (!Number.isFinite(indices.import_t1) && !Number.isFinite(indices.import_t2) && Number.isFinite(indices.import_total)) {
+    indices.import_t1 = indices.import_total;
+  }
+  if (!Number.isFinite(indices.export_t1) && !Number.isFinite(indices.export_t2) && Number.isFinite(indices.export_total)) {
+    indices.export_t1 = indices.export_total;
+  }
   const monthKey = data.last_date ? data.last_date.slice(0, 7) : localDate().slice(0, 7);
   const yearKey = monthKey.slice(0, 4);
   const month = copyBucket(addBucket(copyBucket(data.months[monthKey]), today));
@@ -397,6 +406,7 @@ export async function snapshot() {
     today,
     peak_w: data.peak_w,
     counters,
+    indices,
     autoconsumption: today.solar > 0 ? (selfConsumed / today.solar) * 100 : null,
     month,
     year,

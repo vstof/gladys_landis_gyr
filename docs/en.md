@@ -118,15 +118,15 @@ Four read-only kWh features count the **consumption and injection per tariff**
 They are plain energy values, not indices, so no second consumption curve is
 derived from them.
 
-Three dashboard widgets are available:
+Two dashboard widgets are available:
 
-1. **P1 meter — Summary**: six tiles — live consumption and active tariff,
-   today's consumption/injection, today's peak power, total consumption HP/HC,
-   autoconsumption %, and the three phase voltages.
-2. **P1 meter — Phases A/B/C**: per-phase energy (hour by hour or last 7 days).
-   A P1 telegram has no per-phase energy register, so it integrates the measured
-   V × I between readings: an **estimate**, honest about offline gaps.
-3. **P1 meter — Energy**: a stacked bar chart over hours, days or months with
+1. **P1 meter — Summary**: live consumption and active tariff, today's
+   consumption/injection, today's peak power, autoconsumption %, L1 voltage, and
+   the four absolute meter indices — consumption HP/T1, consumption HC/T2,
+   production HP/T1 and production HC/T2 (shown as four labelled rows, because
+   Gladys caps a tile's value at 12 characters). Thousands use a narrow
+   no-break space and decimals use a comma in French.
+2. **P1 meter — Energy**: a stacked bar chart over hours, days or months with
    injection (negative), grid consumption and solar self-consumption.
 
 The energy statistics are kept in `/data/linky-p1-stats.json` (rolling history:

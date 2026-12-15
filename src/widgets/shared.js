@@ -24,6 +24,24 @@ export const round = (value, digits = 2) => {
   return Math.round(value * factor) / factor;
 };
 
+// French typography: a narrow no-break space groups thousands, a comma is the
+// decimal separator (a dot in English). Every number of a widget goes through
+// here so the whole card reads consistently.
+const GROUP = '\u202f';
+
+export function formatNumber(value, language = 'en', digits = 0) {
+  if (!Number.isFinite(value)) {
+    return '\u2014';
+  }
+  const rounded = Math.round(value * 10 ** digits) / 10 ** digits;
+  const [whole, fraction] = String(rounded).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
+  if (digits > 0 && fraction !== undefined) {
+    return `${grouped}${language === 'fr' ? ',' : '.'}${fraction}`;
+  }
+  return grouped;
+}
+
 export const monthIndex = (monthKey) => (Number(monthKey.split('-')[1]) || 1) - 1;
 
 export function monthLabelLong(monthKey, language) {
@@ -54,6 +72,5 @@ export function formatKwh(value, language) {
 // circular import with index.js (which imports the widget modules).
 export const WIDGET_KEYS = {
   summary: 'p1_summary',
-  phases: 'p1_phases',
   energy: 'p1_energy',
 };

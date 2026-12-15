@@ -1,19 +1,24 @@
 // -----------------------------------------------------------------------------
-// Widget 1 — the six-tile live summary.
-//   1. current consumption + active tariff (device-bound tile: live)
-//   2. today's consumption / injection
-//   3. peak power today
-//   4. total consumption per tariff (HP / HC)
-//   5. autoconsumption %
-//   6. the three phase voltages
+// Widget 1 — the summary card.
+//   - live consumption + active tariff (device-bound tile)
+//   - today's consumption / injection
+//   - peak power today
+//   - autoconsumption %
+//   - L1 voltage only
+//   - the four absolute meter indices (consumption and production, HP / HC)
+//
+// Gladys caps a tile's value at 12 characters; four indices cannot fit there.
+// They are shown as a labelled status block instead — four readable rows with
+// their exact names, never a truncated number.
 // -----------------------------------------------------------------------------
 
-import { W, round, featureExternalId } from './shared.js';
+import { W, formatNumber, featureExternalId } from './shared.js';
 import { snapshot } from '../stats.js';
 
 const tariffLabel = (tariff) => (tariff === '2' ? 'HC / T2' : tariff === '1' ? 'HP / T1' : 'T1');
 
-const pair = (a, b, digits = 1) => `${round(a, digits)}${b === null ? '' : `/${round(b, digits)}`}`;
+const pair = (a, b, language, digits = 1) =>
+  `${formatNumber(a, language, digits)}/${formatNumber(b, language, digits)}`;
 
 export async function summaryWidget(gladys, { language = 'en' } = {}) {
   const stats = await snapshot();
@@ -33,7 +38,7 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
     },
     {
       type: 'value',
-      value: pair(stats.today.import, stats.today.export),
+      value: pair(stats.today.import, stats.today.export, language),
       unit: 'kWh',
       label: {
         en: 'Use / inject. today',
@@ -44,26 +49,18 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
     },
     {
       type: 'value',
-      value: Math.round(stats.peak_w),
+      value: formatNumber(stats.peak_w, language),
       unit: 'W',
       label: { en: 'Peak power today', fr: 'Pic aujourd’hui' },
       icon: 'trending-up',
       color: W.INFO,
-    },
-    {
-      type: 'value',
-      value: pair(stats.counters.import_t1, stats.counters.import_t2, 1),
-      unit: 'kWh',
-      label: { en: 'Total HP / HC', fr: 'Total HP / HC' },
-      icon: 'bar-chart-2',
-      color: W.SUCCESS,
     },
   ];
 
   if (stats.autoconsumption !== null) {
     components.push({
       type: 'value',
-      value: round(stats.autoconsumption, 1),
+      value: formatNumber(stats.autoconsumption, language, 1),
       unit: '%',
       label: { en: 'Autoconsumption', fr: 'Autoconsommation' },
       icon: 'sun',
@@ -71,17 +68,48 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
     });
   }
 
-  const voltages = [1, 2, 3].map((phase) => (Number.isFinite(live.voltage?.[phase]) ? Math.round(live.voltage[phase]) : null));
-  if (voltages.some((value) => value !== null)) {
+  if (Number.isFinite(live.voltage?.[1])) {
     components.push({
       type: 'value',
-      value: voltages.map((value) => (value === null ? '\u2014' : String(value))).join('/'),
+      value: formatNumber(live.voltage[1], language, 1),
       unit: 'V',
-      label: { en: 'Voltage L1 / L2 / L3', fr: 'Tension L1 / L2 / L3' },
+      label: { en: 'Voltage L1', fr: 'Tension L1' },
       icon: 'activity',
       color: W.PRIMARY,
     });
   }
+
+  const indices = stats.indices ?? {};
+  const indexRow = (label, value, color) => ({
+    label,
+    value: formatNumber(value, language, 1) + ' kWh',
+    color,
+  });
+  components.push({
+    type: 'status',
+    items: [
+      indexRow(
+        { en: 'Index consumption (HP / T1)', fr: 'Index consommation (HP / T1)' },
+        indices.import_t1,
+        W.PRIMARY,
+      ),
+      indexRow(
+        { en: 'Index consumption (HC / T2)', fr: 'Index consommation (HC / T2)' },
+        indices.import_t2,
+        W.INFO,
+      ),
+      indexRow(
+        { en: 'Index production (HP / T1)', fr: 'Index production (HP / T1)' },
+        indices.export_t1,
+        W.SUCCESS,
+      ),
+      indexRow(
+        { en: 'Index production (HC / T2)', fr: 'Index production (HC / T2)' },
+        indices.export_t2,
+        W.WARNING,
+      ),
+    ],
+  });
 
   return { ttl_seconds: 60, components };
 }

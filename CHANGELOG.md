@@ -32,7 +32,18 @@ All notable changes to this integration are documented here.
 - `test_connection` action: opens the configured source and reports what it read.
 - Four per-tariff counter features (consumption / injection, HP / HC) and
   `/data` statistics (daily, hourly, monthly, peak power, per-phase estimate).
-- Three dashboard widgets: six-tile summary, per-phase consumption chart and
-  hourly/daily/monthly stacked energy chart (injection, grid, solar).
+- Two dashboard widgets: summary and hourly/daily/monthly stacked energy chart
+  (injection, grid, solar).
 - Optional solar production input (MQTT topic or HTTP URL), for exact
   autoconsumption and solar self-consumption when a solar inverter publishes it.
+
+### Changed
+
+- The summary voltage tile shows L1 only; the former "Total HP / HC" tile is
+  replaced by the four absolute meter indices (consumption and production,
+  HP/T1 and HC/T2), as four labelled rows. All numbers use a narrow no-break
+  space for thousands and a comma for decimals in French.
+
+### Removed
+
+- The `P1 meter — Phases A/B/C` widget.
