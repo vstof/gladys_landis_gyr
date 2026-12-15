@@ -94,6 +94,7 @@ function emptyStore() {
     live: {
       power_import: null,
       power_export: null,
+      power_factor: null,
       tariff: null,
       voltage: { 1: null, 2: null, 3: null },
       current: { 1: null, 2: null, 3: null },
@@ -243,6 +244,7 @@ function book(date, hour, field, kwh, phase = null) {
  * @param {number} [reading.now] timestamp in ms
  * @param {number|null} [reading.powerImport] W
  * @param {number|null} [reading.powerExport] W
+ * @param {number|null} [reading.powerFactor] cos φ, 0..1
  * @param {object} [reading.voltage] { 1: V, 2: V, 3: V }
  * @param {object} [reading.current] { 1: A, 2: A, 3: A }
  * @param {string|null} [reading.tariff]
@@ -256,6 +258,7 @@ export async function recordReading({
   now = Date.now(),
   powerImport = null,
   powerExport = null,
+  powerFactor = null,
   voltage = {},
   current = {},
   tariff = null,
@@ -281,6 +284,7 @@ export async function recordReading({
 
   data.live.power_import = Number.isFinite(powerImport) ? powerImport : data.live.power_import;
   data.live.power_export = Number.isFinite(powerExport) ? powerExport : data.live.power_export;
+  data.live.power_factor = Number.isFinite(powerFactor) ? powerFactor : data.live.power_factor;
   if (tariff !== null && tariff !== undefined) {
     data.live.tariff = String(tariff);
   }

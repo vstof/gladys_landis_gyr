@@ -88,6 +88,20 @@ test('the summary exposes consumption, peak, autoconsumption and L1 voltage only
   assert.equal(found[4].label.en, 'Voltage L1');
 });
 
+test('the summary shows cos φ only when the meter provides it', async () => {
+  const gladys = createFakeGladys();
+  await seed();
+  const without = await summaryWidget(gladys, { language: 'fr' });
+  assert.ok(!tiles(without).some((tile) => tile.label.fr?.includes('Facteur de puissance')));
+
+  await recordReading({ date: today(), now: 220000, indices: { import_t1: 100 }, powerFactor: 0.92 });
+  const content = await summaryWidget(gladys, { language: 'fr' });
+  const tile = tiles(content).find((item) => item.label.fr?.includes('Facteur de puissance'));
+  assert.equal(tile.value, '92');
+  assert.equal(tile.unit, '%');
+  assert.deepEqual(validateWidgetContent(content), []);
+});
+
 test('the four meter indices replace the old HP/HC total tile', async () => {
   const gladys = createFakeGladys();
   await seed();

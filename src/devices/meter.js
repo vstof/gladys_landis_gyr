@@ -47,6 +47,7 @@ const HEARTBEAT_MS = 30 * 60 * 1000;
 const FEATURE = {
   POWER_IMPORT: 'power_import',
   POWER_EXPORT: 'power_export',
+  POWER_FACTOR: 'power_factor',
   ENERGY_IMPORT_T1: 'energy_import_t1',
   ENERGY_IMPORT_T2: 'energy_import_t2',
   ENERGY_IMPORT_TOTAL: 'energy_import_total',
@@ -171,6 +172,9 @@ export function buildStates(ids, readings) {
 
   addNumber(FEATURE.POWER_IMPORT, readings.power.import);
   addNumber(FEATURE.POWER_EXPORT, readings.power.export);
+  // cos φ is a ratio (0..1); the feature is displayed in percent like the
+  // autoconsumption of the summary widget.
+  addNumber(FEATURE.POWER_FACTOR, Number.isFinite(readings.power_factor) ? readings.power_factor * 100 : null);
 
   // Tiers first: a total published next to them would overlap.
   if (isTierUsed(readings, 'import')) {
@@ -371,6 +375,20 @@ export const meter = {
           DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR,
           DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.POWER,
         ),
+        // No power-factor type in Gladys: a generic decimal in % is the only
+        // representation the host validates and charts out of the box.
+        {
+          name: 'Facteur de puissance (cos φ)',
+          external_id: ids.feature(FEATURE.POWER_FACTOR),
+          category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+          type: DEVICE_FEATURE_TYPES.SENSOR.DECIMAL,
+          unit: DEVICE_FEATURE_UNITS.PERCENT,
+          min: 0,
+          max: 100,
+          read_only: true,
+          has_feedback: false,
+          keep_history: true,
+        },
         index(FEATURE.ENERGY_IMPORT_T1, 'Index consommation (HP / T1)'),
         index(FEATURE.ENERGY_IMPORT_T2, 'Index consommation (HC / T2)'),
         index(FEATURE.ENERGY_IMPORT_TOTAL, 'Index consommation (total)'),
@@ -445,6 +463,7 @@ export const meter = {
         now,
         powerImport: readings.power.import,
         powerExport: readings.power.export,
+        powerFactor: readings.power_factor,
         voltage: readings.voltage,
         current: readings.current,
         tariff: readings.tariff,

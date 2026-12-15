@@ -14,10 +14,27 @@ on your network (TCP, MQTT or HTTP).
 | Energy produced (kWh) | `Index production HP/HC` | ✅ **30-min curve computed by the integration** |
 | Voltage L1/L2/L3 (V) | `Tension L1..L3` | live reading |
 | Current L1/L2/L3 (A) | `Courant L1..L3` | live reading |
+| Power factor cos φ (%) | `Facteur de puissance (cos φ)` | live reading |
 | Active tariff | `Tarif actif` (Tarif 1 peak / Tarif 2 off-peak) | live reading |
 | Meter identifier | `Identifiant compteur` | live reading |
 
 The meter exposes **no commands**: everything is read-only.
+
+### Facteur de puissance (cos φ)
+
+Le capteur `Facteur de puissance (cos φ)` est affiché en pourcentage (0–100 %).
+L'intégration utilise, dans cet ordre :
+
+1. l'OBIS `1-0:13.7.0` (ou la moyenne des phases `33.7.0` / `53.7.0` / `73.7.0`)
+   si le compteur le publie ;
+2. `P/√(P²+Q²)` à partir de la puissance réactive `1-0:3.7.0` / `1-0:4.7.0`
+   (cas du Landis+Gyr E360) ou `P/S` avec la puissance apparente ;
+3. `P/Σ(V·I)` en dernier recours pour les trames Linky qui ne contiennent que
+   puissance active, tension et courant.
+
+Aucune valeur n'est publiée à l'arrêt (P = 0 W), où cos φ n'a pas de sens. Le
+bouton « Tester la connexion » affiche la valeur lue, ce qui permet de vérifier
+que votre compteur fournit bien l'une de ces données.
 
 ### History: who computes what?
 
@@ -122,7 +139,8 @@ Deux widgets sont disponibles :
 
 1. **Compteur P1 — Résumé** : consommation instantanée et tarif actif,
    conso/injection du jour, pic du jour, taux d'autoconsommation, tension L1,
-   et les quatre index du compteur — consommation HP/T1, consommation HC/T2,
+   facteur de puissance (si le compteur le fournit), et les quatre index du
+   compteur — consommation HP/T1, consommation HC/T2,
    production HP/T1 et production HC/T2 (affichés en quatre lignes nommées, car
    Gladys limite la valeur d'une tuile à 12 caractères). Les milliers utilisent
    une espace insécable fine et les décimales une virgule en français.

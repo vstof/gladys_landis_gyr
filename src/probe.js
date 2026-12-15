@@ -72,6 +72,9 @@ export function describeReadings(readings) {
   if (Number.isFinite(readings.voltage[1])) {
     parts.push(['voltage', `${readings.voltage[1]} V`]);
   }
+  if (Number.isFinite(readings.power_factor)) {
+    parts.push(['cos φ', readings.power_factor.toFixed(2)]);
+  }
 
   const id = readings.meter_id ? ` (${readings.meter_id})` : '';
   if (parts.length === 0) {

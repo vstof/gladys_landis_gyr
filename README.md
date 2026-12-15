@@ -117,8 +117,15 @@ image `ghcr.io/vstof/gladys-linky-p1:1.2.0`.
 | `1-0:2.8.1` / `1-0:2.8.2` / `1-0:2.8.0` | exported indices | `Index production …` |
 | `1-0:32.7.x` | voltage of phase x+1 (V) | `Tension L1..L3` |
 | `1-0:52.7.x` | current of phase x+1 (A) | `Courant L1..L3` |
+| `1-0:13.7.0` / `1-0:33.7.0`, `53.7.0`, `73.7.0` | power factor cos φ, total / per phase | `Facteur de puissance (cos φ)` (%) |
+| `1-0:3.7.0` / `1-0:4.7.0`, `9.7.0` / `10.7.0` | reactive / apparent power (fallbacks for cos φ) | `Facteur de puissance (cos φ)` (%) |
 | `0-0:96.14.0` | active tariff | `Tarif actif` |
 | `0-0:96.1.1` | meter identifier | `Identifiant compteur` |
+
+cos φ is published in percent (0–100). It uses the meter's own OBIS when
+available, otherwise `P/√(P²+Q²)`, `P/S`, or `P/Σ(V·I)` as a last resort for the
+Linky frames that only carry active power, voltage and current. No value is
+published at idle (P = 0).
 
 JSON payloads published by third-party firmware are also accepted (OBIS keys or
 common aliases, see the user documentation).

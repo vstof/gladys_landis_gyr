@@ -106,6 +106,13 @@ test('peak power is the maximum import power of the day', async () => {
   assert.equal((await snapshot()).peak_w, 3400);
 });
 
+test('the power factor stays live and survives a restart', async () => {
+  await recordReading(base({ powerFactor: 0.91 }));
+  assert.equal((await snapshot()).live.power_factor, 0.91);
+  resetStats();
+  assert.equal((await snapshot()).live.power_factor, 0.91);
+});
+
 test('per-phase energy integrates V x I between two readings', async () => {
   await recordReading(base({ now: 100000, voltage: { 1: 230, 2: 231, 3: 229 }, current: { 1: 10, 2: 5, 3: 0 } }));
   await recordReading(
