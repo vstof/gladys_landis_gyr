@@ -2,6 +2,19 @@
 
 All notable changes to this integration are documented here.
 
+## [1.2.1]
+
+### Added
+
+- Power factor (cos φ) as a read-only device feature (percent) and a summary
+  widget tile. It uses the meter's own OBIS (`1-0:13.7.0` or the per-phase
+  `33.7.0`/`53.7.0`/`73.7.0`), then falls back to `P/√(P²+Q²)` with reactive
+  power, `P/S` with apparent power, or `P/Σ(V·I)` for Linky frames that only
+  carry active power, voltage and current. No value at idle (P = 0).
+- The "Test the connection" action reports the cos φ it read.
+- Documentation: after an upgrade, use **Update** on the device card in the
+  Discovery tab — Gladys does not add new features to an existing device.
+
 ## [1.2.0]
 
 ### Fixed

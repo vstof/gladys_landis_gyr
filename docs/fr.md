@@ -102,12 +102,19 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.0`. Fill in the source, click
+image `ghcr.io/vstof/gladys-linky-p1:1.2.1`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
 > Without the manifest label, installation fails with `MANIFEST_NOT_FOUND`:
 > that is what `npm run build:image` is for.
+
+**Mise à jour d'un device déjà créé.** Gladys n'ajoute pas automatiquement les
+nouveaux capteurs à un device existant : la découverte signale seulement un
+changement de structure. Après une mise à jour, ouvrez **Intégrations → votre
+intégration → Découverte** et cliquez sur **Mettre à jour** sur la carte
+« Compteur P1 (Linky) ». Le capteur `Facteur de puissance (cos φ)` apparaît
+alors sans recréer le device (son historique est conservé).
 
 ## Troubleshooting
 
@@ -119,6 +126,8 @@ from Discovery and place it in a room.
 | Zero power but a rising index | Normal: the instantaneous power was 0 W at the time of the reading |
 | No HP/HC indices | The meter uses a single tariff and does not report them: the total index takes over |
 | No consumption curve | Gladys < 5.3, or the `… (consumption)` feature was not created: recreate the device from Discovery |
+| The new `Facteur de puissance` feature is missing | Click **Update** on the device card in the Discovery tab after upgrading (Gladys does not add features to an existing device on its own) |
+| No `Facteur de puissance` value | Your meter publishes none of `13.7.0`, `3.7.0`/`4.7.0`, `9.7.0`/`10.7.0` or per-phase V/I; check with **Test the connection** |
 
 ## Limits
 

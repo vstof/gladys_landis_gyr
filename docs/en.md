@@ -85,7 +85,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.0`. Fill in the source, press
+image `ghcr.io/vstof/gladys-linky-p1:1.2.1`. Fill in the source, press
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and put it in a room.
 

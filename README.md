@@ -104,7 +104,12 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode →**
-image `ghcr.io/vstof/gladys-linky-p1:1.2.0`.
+image `ghcr.io/vstof/gladys-linky-p1:1.2.1`.
+
+After upgrading an existing install, rebuild and reinstall the new image tag so
+the container is recreated, then go to **Integrations → your integration →
+Discovery** and click **Update** on the "Compteur P1 (Linky)" card: Gladys does
+not add new features to an already-created device on its own.
 
 ## Protocol read
 
