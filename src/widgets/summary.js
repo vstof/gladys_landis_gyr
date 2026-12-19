@@ -79,12 +79,12 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
     });
   }
 
-  // cos φ is stored as a 0..1 ratio; only show it when the meter provides the
-  // data (direct OBIS, reactive power, or P/V/I estimate).
+  // cos φ is stored as a 0..1 ratio; only show it when the meter published
+  // both the active and the apparent power it is computed from.
   if (Number.isFinite(live.power_factor)) {
     components.push({
       type: 'value',
-      value: formatNumber(live.power_factor * 100, language, 2),
+      value: formatNumber(live.power_factor * 100, language, 1),
       unit: '%',
       label: { en: 'Power factor (cos φ)', fr: 'Facteur de puissance' },
       icon: 'activity',

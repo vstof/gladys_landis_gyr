@@ -66,11 +66,17 @@ function normalizeReading(text) {
   return reading;
 }
 
-async function accept(text) {
+async function accept(text, topic = null) {
+  // Debug (LOG_LEVEL=debug): what the solar source actually sent, so a wrong
+  // topic or an unexpected JSON shape can be diagnosed from the logs.
+  const origin = topic === null ? 'http' : `mqtt ${topic}`;
+  logger.debug(`solar payload received (${origin}, ${text.length} chars): ${text.replace(/\s+/g, ' ').slice(0, 500)}`);
   const reading = normalizeReading(text);
   if (reading === null) {
+    logger.debug('solar payload ignored: no power, total or daily value in it');
     return false;
   }
+  logger.debug(`solar reading: ${JSON.stringify(reading)}`);
   latest = { ...reading, at: Date.now() };
   if (typeof onReading === 'function') {
     try {
@@ -96,8 +102,8 @@ async function connectMqtt(config) {
   const created = mqtt.connect(url, options);
   client = created;
   created.on('error', (error) => logger.debug(`Solar MQTT error: ${error.message}`));
-  created.on('message', (_topic, payload) => {
-    accept(payload.toString()).catch(() => {});
+  created.on('message', (topic, payload) => {
+    accept(payload.toString(), topic).catch(() => {});
   });
   return new Promise((resolve) => {
     let done = false;

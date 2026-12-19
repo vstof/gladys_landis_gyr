@@ -442,7 +442,16 @@ export const meter = {
    * @returns {Promise<boolean>} True when the payload carried usable values.
    */
   async ingest(gladys, payload) {
+    // Debug (LOG_LEVEL=debug): what the source actually sent, so an unknown
+    // OBIS code or an unexpected JSON shape can be diagnosed from the logs.
+    if (typeof payload === 'string') {
+      logger.debug(`payload received (${payload.length} chars): ${payload.replace(/\s+/g, ' ').slice(0, 500)}`);
+    } else {
+      logger.debug(`payload received (json): ${JSON.stringify(payload).slice(0, 500)}`);
+    }
     const readings = toReadings(payload);
+    // The readings, nulls dropped: one line carrying only what the payload had.
+    logger.debug(`readings: ${JSON.stringify(readings, (key, value) => (value === null ? undefined : value))}`);
     if (!hasReadings(readings)) {
       logger.debug('payload ignored: no known reading in it');
       return false;

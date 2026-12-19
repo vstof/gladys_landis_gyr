@@ -23,18 +23,16 @@ The meter exposes **no commands**: everything is read-only.
 ### Facteur de puissance (cos φ)
 
 Le capteur `Facteur de puissance (cos φ)` est affiché en pourcentage (0–100 %).
-L'intégration utilise, dans cet ordre :
+Il vaut simplement **cos φ = P / S** : la puissance active (`1-0:1.7.0` /
+`1-0:2.7.0`, en kW) divisée par la puissance apparente (`1-0:9.7.0` /
+`1-0:10.7.0`, en kVA) du sens dans lequel le compteur travaille. Rien n'est
+deviné : sans l'une des deux valeurs, aucun facteur n'est publié. Aucune valeur
+non plus à l'arrêt (P = 0 W), où cos φ n'a pas de sens.
 
-1. l'OBIS `1-0:13.7.0` (ou la moyenne des phases `33.7.0` / `53.7.0` / `73.7.0`)
-   si le compteur le publie ;
-2. `P/√(P²+Q²)` à partir de la puissance réactive `1-0:3.7.0` / `1-0:4.7.0`
-   (cas du Landis+Gyr E360) ou `P/S` avec la puissance apparente ;
-3. `P/Σ(V·I)` en dernier recours pour les trames Linky qui ne contiennent que
-   puissance active, tension et courant.
-
-Aucune valeur n'est publiée à l'arrêt (P = 0 W), où cos φ n'a pas de sens. Le
-bouton « Tester la connexion » affiche la valeur lue, ce qui permet de vérifier
-que votre compteur fournit bien l'une de ces données.
+Pour diagnostiquer, activez les logs de débogage (`LOG_LEVEL=debug` sur le
+conteneur) : chaque payload reçu y est affiché (texte brut tronqué, puis les
+valeurs normalisées). Le bouton « Tester la connexion » affiche aussi la valeur
+lue.
 
 ### History: who computes what?
 
@@ -102,7 +100,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.1`. Fill in the source, click
+image `ghcr.io/vstof/gladys-linky-p1:1.2.2`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
@@ -168,3 +166,7 @@ la publication MQTT dans l'intégration **Huawei SUN2000** (v1.13+), puis choisi
 `{"total": kWh}` convient aussi. Sans entrée solaire, les tuiles correspondantes
 sont omises et le graphique n'affiche que réseau et injection — aucune valeur
 n'est inventée.
+
+Avec `LOG_LEVEL=debug` sur le conteneur, chaque message solaire reçu est tracé
+(topic MQTT et contenu brut, puis la valeur normalisée) : c'est le moyen de
+vérifier que l'inverter publie bien au bon endroit et dans un format reconnu.

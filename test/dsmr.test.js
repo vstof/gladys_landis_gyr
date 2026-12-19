@@ -132,33 +132,25 @@ test('toReadings accepts a JSON payload using friendly names', () => {
   assert.equal(readings.meter_id, 'P1-TEST');
 });
 
-test('toReadings reads the direct power-factor OBIS, ratio or percent', () => {
-  assert.equal(toReadings('1-0:13.7.0(0.93)').power_factor, 0.93);
-  assert.equal(toReadings('1-0:13.7.0(93)').power_factor, 0.93);
+test('toReadings computes cos φ from the active and apparent power (kW / kVA)', () => {
+  const readings = toReadings('1-0:1.7.0(00.800*kW)\r\n1-0:9.7.0(01.000*kVA)');
+  assert.equal(readings.apparent.import, 1000, 'kVA -> VA');
+  assert.equal(readings.power_factor, 0.8);
 });
 
-test('toReadings derives cos φ from the reactive power published by an E360', () => {
-  const readings = toReadings('1-0:1.7.0(00.312*kW)\r\n1-0:3.7.0(00.100*kVAr)');
-  assert.equal(readings.reactive.import, 100, 'kVAr -> VAr');
-  assert.ok(Math.abs(readings.power_factor - 312 / Math.hypot(312, 100)) < 1e-9);
+test('cos φ follows the direction the meter is in', () => {
+  const exporting = toReadings('1-0:2.7.0(00.500*kW)\r\n1-0:10.7.0(01.000*kVA)');
+  assert.equal(exporting.power_factor, 0.5, 'the exported pair is used when exporting');
 });
 
-test('toReadings estimates cos φ from P, V and I when the frame has no reactive power', () => {
-  const unity = toReadings('1-0:1.7.0(00.230*kW)\r\n1-0:32.7.0(230*V)\r\n1-0:52.7.0(1*A)');
-  assert.equal(unity.power_factor, 1);
-  const lagging = toReadings('1-0:1.7.0(00.161*kW)\r\n1-0:32.7.0(230*V)\r\n1-0:52.7.0(1*A)');
-  assert.ok(Math.abs(lagging.power_factor - 0.7) < 1e-9);
+test('toReadings has no power factor without both powers, nor at idle', () => {
+  assert.equal(toReadings('1-0:1.7.0(00.312*kW)').power_factor, null, 'no apparent power');
+  assert.equal(toReadings('1-0:9.7.0(01.000*kVA)').power_factor, null, 'no active power');
+  assert.equal(toReadings('1-0:1.7.0(00.000*kW)\r\n1-0:9.7.0(00.100*kVA)').power_factor, null, 'undefined at idle');
 });
 
-test('toReadings has no power factor at idle and accepts JSON aliases', () => {
-  assert.equal(toReadings('1-0:13.7.0(0.93)').power_factor, 0.93);
-  assert.equal(toReadings('1-0:1.7.0(00.000*kW)').power_factor, null, 'cos φ is undefined at idle');
-  assert.equal(toReadings({ cosphi: 0.9 }).power_factor, 0.9);
-  assert.equal(toReadings({ power_factor: 0.95 }).power_factor, 0.95);
-  assert.ok(
-    Math.abs(toReadings({ power_factor_l1: 0.9, power_factor_l2: 0.8 }).power_factor - 0.85) < 1e-9,
-    'per-phase values average into the total',
-  );
+test('toReadings accepts the apparent power from a JSON payload', () => {
+  assert.equal(toReadings({ power_consumption: 800, apparent_power: 1000 }).power_factor, 0.8);
 });
 
 test('hasReadings tells a usable payload from noise', () => {

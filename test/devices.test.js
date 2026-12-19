@@ -134,7 +134,7 @@ test('ingest publishes the readings of a telegram', async () => {
 
 test('buildStates publishes cos φ in percent', () => {
   const gladys = createFakeGladys();
-  const readings = toReadings('1-0:13.7.0(0.92)');
+  const readings = toReadings('1-0:1.7.0(00.920*kW)\r\n1-0:9.7.0(01.000*kVA)');
   const state = buildStates(ids(gladys), readings).find(
     (item) => item.device_feature_external_id === ids(gladys).feature('power_factor'),
   );
@@ -145,14 +145,13 @@ test('ingest keeps the power factor for the widget and publishes it', async () =
   const gladys = createFakeGladys();
   const telegram = [
     '/ISk5M2EE5030512345',
-    '1-0:1.7.0(00.312*kW)',
-    '1-0:3.7.0(00.100*kVAr)',
+    '1-0:1.7.0(00.500*kW)',
+    '1-0:9.7.0(01.000*kVA)',
     '',
     '!1A2B\r\n',
   ].join('\r\n');
   assert.equal(await meter.ingest(gladys, telegram), true);
-  const expected = 312 / Math.hypot(312, 100) * 100;
-  assert.ok(Math.abs(gladys.fake.lastState(ids(gladys).feature('power_factor')) - expected) < 1e-9);
+  assert.equal(gladys.fake.lastState(ids(gladys).feature('power_factor')), 50);
 });
 
 test('ingest ignores a payload carrying no known reading', async () => {

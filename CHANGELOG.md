@@ -2,6 +2,17 @@
 
 All notable changes to this integration are documented here.
 
+## [1.2.2]
+
+### Changed
+
+- Power factor (cos φ) is now simply `P / S`: the active power (kW) over the
+  apparent power (kVA), both published by the meter. The per-phase OBIS,
+  reactive-power and `V×I` estimate fallbacks are removed.
+- Every payload received is logged at debug level (`LOG_LEVEL=debug`): the raw
+  text, truncated, then the normalized readings. The solar input messages are
+  traced the same way, with their MQTT topic.
+
 ## [1.2.1]
 
 ### Added

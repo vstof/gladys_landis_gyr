@@ -134,14 +134,8 @@ const OBIS_RULES = [
   { re: /^1-0:52\.7\.([0-9])$/, kind: 'current', phase: 1 },
   { re: /^0-0:96\.7\.21$/, kind: 'power_failures' },
   { re: /^0-0:96\.7\.19$/, kind: 'voltage_dips' },
-  // cos φ: the direct OBIS exists on some meters (Austria, Lithuania, EON),
-  // others only publish the reactive/apparent power it is derived from.
-  { re: /^1-0:13\.7\.0$/, kind: 'power_factor' },
-  { re: /^1-0:33\.7\.0$/, kind: 'power_factor_phase', phase: 1 },
-  { re: /^1-0:53\.7\.0$/, kind: 'power_factor_phase', phase: 2 },
-  { re: /^1-0:73\.7\.0$/, kind: 'power_factor_phase', phase: 3 },
-  { re: /^1-0:3\.7\.0$/, kind: 'reactive_import' },
-  { re: /^1-0:4\.7\.0$/, kind: 'reactive_export' },
+  // Apparent power (kVA): with the active power above it gives cos φ (see
+  // derivePowerFactor). Nothing else is needed on the meters this drives.
   { re: /^1-0:9\.7\.0$/, kind: 'apparent_import' },
   { re: /^1-0:10\.7\.0$/, kind: 'apparent_export' },
 ];
@@ -194,17 +188,6 @@ const JSON_ALIASES = {
   currentphase2: 'current_2',
   currentl3: 'current_3',
   currentphase3: 'current_3',
-  powerfactor: 'power_factor',
-  powerfactortotal: 'power_factor',
-  cosphi: 'power_factor',
-  powerfactorl1: 'power_factor_phase_1',
-  powerfactorl2: 'power_factor_phase_2',
-  powerfactorl3: 'power_factor_phase_3',
-  reactivepower: 'reactive_import',
-  reactivepowerimport: 'reactive_import',
-  reactivepowerconsumption: 'reactive_import',
-  reactivepowerexport: 'reactive_export',
-  reactivepowerproduction: 'reactive_export',
   apparentpower: 'apparent_import',
   apparentpowerimport: 'apparent_import',
   apparentpowerexport: 'apparent_export',
@@ -226,9 +209,6 @@ function toNumber(kind, value, unit) {
   if (kind.startsWith('power_') && normalizedUnit === 'kw') {
     return value * 1000;
   }
-  if (kind.startsWith('reactive_') && normalizedUnit === 'kvar') {
-    return value * 1000;
-  }
   if (kind.startsWith('apparent_') && normalizedUnit === 'kva') {
     return value * 1000;
   }
@@ -236,15 +216,6 @@ function toNumber(kind, value, unit) {
     return value / 1000;
   }
   return value;
-}
-
-// OBIS 13.7.0 is a ratio (0..1); a few firmwares publish 0..100 instead.
-function normalizePowerFactor(value) {
-  const number = Number(String(value).trim());
-  if (!Number.isFinite(number) || number < 0) {
-    return null;
-  }
-  return Math.min(1, number > 1 ? number / 100 : number);
 }
 
 function emptyReadings() {
@@ -257,8 +228,6 @@ function emptyReadings() {
     voltage: { 1: null, 2: null, 3: null },
     current: { 1: null, 2: null, 3: null },
     power_factor: null,
-    power_factor_phases: { 1: null, 2: null, 3: null },
-    reactive: { import: null, export: null },
     apparent: { import: null, export: null },
   };
 }
@@ -299,24 +268,6 @@ function assign(readings, kind, value, unit, phase) {
     case 'current':
       readings.current[phase] = toNumber('current', value, unit);
       break;
-    case 'power_factor': {
-      const factor = normalizePowerFactor(value);
-      if (factor !== null) {
-        readings.power_factor = factor;
-      }
-      break;
-    }
-    case 'power_factor_phase': {
-      const factor = normalizePowerFactor(value);
-      if (factor !== null) {
-        readings.power_factor_phases[phase] = factor;
-      }
-      break;
-    }
-    case 'reactive_import':
-    case 'reactive_export':
-      readings.reactive[kind === 'reactive_import' ? 'import' : 'export'] = toNumber(kind, value, unit);
-      break;
     case 'apparent_import':
     case 'apparent_export':
       readings.apparent[kind === 'apparent_import' ? 'import' : 'export'] = toNumber(kind, value, unit);
@@ -336,49 +287,24 @@ function kindForObis(code) {
 }
 
 /**
- * cos φ when the meter does not publish it directly. Priority: the OBIS value,
- * the mean of the per-phase values, P/sqrt(P²+Q²), P/S, then P/Σ(V·I) — the
- * last resort for the Linky frames that only carry active power, voltage and
- * current. No value at idle: cos φ is undefined when P = 0.
+ * cos φ = P / S: the active power (kW) over the apparent power (kVA) of the
+ * direction the meter is in. Both come from the meter itself; without one of
+ * them there is no value (and none at idle: cos φ is undefined when P = 0).
  */
 function derivePowerFactor(readings) {
-  if (Number.isFinite(readings.power_factor)) {
-    return readings.power_factor;
-  }
-  const phases = [1, 2, 3].map((phase) => readings.power_factor_phases[phase]).filter(Number.isFinite);
-  if (phases.length > 0) {
-    return phases.reduce((sum, value) => sum + value, 0) / phases.length;
-  }
-
   const importing = Math.abs(readings.power.import ?? 0) >= Math.abs(readings.power.export ?? 0);
   const direction = importing ? 'import' : 'export';
   const active = Math.abs(readings.power[direction] ?? 0);
-  if (!(active > 0)) {
+  const apparent = readings.apparent[direction];
+  if (!(active > 0) || !Number.isFinite(apparent) || apparent <= 0) {
     return null;
   }
-  const reactive = readings.reactive[direction];
-  if (Number.isFinite(reactive) && reactive !== 0) {
-    return Math.min(1, active / Math.hypot(active, reactive));
-  }
-  const apparent = readings.apparent[direction];
-  if (Number.isFinite(apparent) && apparent > 0) {
-    return Math.min(1, active / apparent);
-  }
-
-  let estimated = 0;
-  for (const phase of [1, 2, 3]) {
-    const volts = readings.voltage[phase];
-    const amps = readings.current[phase];
-    if (Number.isFinite(volts) && Number.isFinite(amps) && volts > 0 && amps > 0) {
-      estimated += volts * amps;
-    }
-  }
-  return estimated > 0 ? Math.min(1, active / estimated) : null;
+  // Noise in the telegram could give P > S: a ratio never exceeds 1.
+  return Math.min(1, active / apparent);
 }
 
 function finalize(readings) {
-  const factor = derivePowerFactor(readings);
-  readings.power_factor = factor === null ? null : Math.max(0, Math.min(1, factor));
+  readings.power_factor = derivePowerFactor(readings);
   return readings;
 }
 

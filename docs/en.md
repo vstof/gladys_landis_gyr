@@ -14,10 +14,24 @@ on your network (TCP, MQTT or HTTP).
 | Energy produced (kWh) | `Index production HP/HC` | ✅ **30-min curve computed by the integration** |
 | Voltage L1/L2/L3 (V) | `Tension L1..L3` | live read |
 | Current L1/L2/L3 (A) | `Courant L1..L3` | live read |
+| Power factor cos φ (%) | `Facteur de puissance (cos φ)` | live read |
 | Active tariff | `Tarif actif` (Tarif 1 HP / Tarif 2 HC) | live read |
 | Meter identifier | `Identifiant compteur` | live read |
 
 The meter exposes **no command**: everything is read-only.
+
+### Power factor (cos φ)
+
+The `Facteur de puissance (cos φ)` feature is shown in percent (0–100 %). It is
+simply **cos φ = P / S**: the active power (`1-0:1.7.0` / `1-0:2.7.0`, in kW)
+divided by the apparent power (`1-0:9.7.0` / `1-0:10.7.0`, in kVA) of the
+direction the meter is in. Nothing is guessed: without one of the two values no
+factor is published, and none at idle (P = 0 W) where cos φ is undefined.
+
+To diagnose a meter, enable debug logs (`LOG_LEVEL=debug` on the container):
+every received payload is logged there (raw text truncated, then the
+normalized values), solar input messages included (with their MQTT topic). The
+"Test the connection" button also reports the value it read.
 
 ### History: who computes what?
 
@@ -85,7 +99,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.1`. Fill in the source, press
+image `ghcr.io/vstof/gladys-linky-p1:1.2.2`. Fill in the source, press
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and put it in a room.
 
