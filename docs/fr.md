@@ -103,7 +103,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.4`. Fill in the source, click
+image `ghcr.io/vstof/gladys-linky-p1:1.2.6`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
@@ -147,13 +147,16 @@ aucune courbe de consommation supplémentaire n'est dérivée.
 
 Trois widgets sont disponibles :
 
-1. **Compteur P1 — Résumé** : consommation instantanée et tarif actif,
-   consommation totale du jour (réseau + solaire autoconsommé), pic du jour,
-   production solaire et taux d'autoconsommation (si une entrée solaire est
-   configurée), facteur de puissance (cos φ), puis les quatre index du compteur,
-   l'injection du jour et la tension L1 en lignes nommées (Gladys limite le widget
-   à 6 tuiles et la valeur d'une tuile à 12 caractères). Les milliers utilisent
-   une espace insécable fine et les décimales une virgule en français.
+1. **Compteur P1 — Résumé** : 6 tuiles combinées — consommation instantanée et
+   tarif actif ; **Total / part solaire** (consommation totale du jour /
+   pourcentage couvert par le solaire autoconsommé) ; **Solaire / autocons.**
+   (production solaire / taux d'autoconsommation) ; **Réseau HP / HC**
+   (prélèvement du jour par tarif) ; **Injection HP / HC** (injection du jour par
+   tarif) ; **cosφ % / V / pic kW** (facteur de puissance, tension L1, pic du
+   jour) — puis les quatre index du compteur en lignes nommées. Gladys limite le
+   widget à 6 tuiles et la valeur d'une tuile à 12 caractères : les valeurs
+   associées sont donc affichées séparées par « / ». Les milliers utilisent une
+   espace insécable fine et les décimales une virgule en français.
 2. **Compteur P1 — Énergie** : graphique en barres empilées (heures, jours ou
    mois) avec injection (négative), consommation du réseau et autoconsommation
    solaire.

@@ -2,6 +2,25 @@
 
 All notable changes to this integration are documented here.
 
+## [1.2.6]
+
+### Changed
+
+- Summary widget reorganized into six combined tiles (values separated by "/"):
+  live consumption; total consumption / solar share %; solar production /
+  autoconsumption %; grid consumption HP / HC; grid injection HP / HC; cos φ %
+  / L1 voltage / peak power (kW). The four absolute meter indices stay below.
+- Daily and hourly injection is now split between HP and HC as well.
+
+## [1.2.5]
+
+### Added
+
+- Summary widget: a second percentage, **Part solaire / conso**, showing the
+  share of total consumption covered by self-consumed solar production
+  (`selfConsumed / totalConsumption × 100`). Peak power today moved to the
+  status rows to stay within the Gladys 6-tile limit.
+
 ## [1.2.4]
 
 ### Fixed

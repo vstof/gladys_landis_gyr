@@ -82,6 +82,15 @@ test('today consumption is split between HP and HC', async () => {
   assert.ok(Math.abs(hourly.hc[12] - 1.5) < 1e-9);
 });
 
+test('injection is split between HP and HC too', async () => {
+  await recordReading(base({ indices: { export_t1: 10, export_t2: 5 } }));
+  await recordReading(base({ now: 160000, indices: { export_t1: 11, export_t2: 6.5 } }));
+  const stats = await snapshot();
+  assert.ok(Math.abs(stats.today.export_hp - 1) < 1e-9);
+  assert.ok(Math.abs(stats.today.export_hc - 1.5) < 1e-9);
+  assert.ok(Math.abs(stats.today.export_hp + stats.today.export_hc - stats.today.export) < 1e-9);
+});
+
 test('a total index is used when the meter has no tiers', async () => {
   await recordReading(base({ indices: { import_total: 100, export_total: 20 } }));
   await recordReading(base({ indices: { import_total: 101.2, export_total: 20.3 } }));

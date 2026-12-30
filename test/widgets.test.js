@@ -70,17 +70,17 @@ async function seed(indices = { import_t1: 100, import_t2: 50, export_t1: 10, ex
 const tiles = (content) => content.components.filter((c) => c.type === 'value');
 const status = (content) => content.components.find((c) => c.type === 'status');
 
-test('the summary renders exactly as sent: five tiles and one six-row status', async () => {
+test('the summary renders exactly as sent: six combined tiles and the four indices', async () => {
   const gladys = createFakeGladys();
   await seed();
   const content = await summaryWidget(gladys, { language: 'fr' });
-  assert.equal(tiles(content).length, 5);
-  assert.equal(status(content).items.length, 6);
+  assert.equal(tiles(content).length, 6);
+  assert.equal(status(content).items.length, 4);
   assert.equal(content.components.filter((c) => c.type === 'chart').length, 0);
   assert.deepEqual(validateWidgetContent(content), []);
 });
 
-test('the summary exposes total consumption, peak, solar production and autoconsumption', async () => {
+test('the summary combines consumption, solar, HP/HC and live values in six tiles', async () => {
   const gladys = createFakeGladys();
   await seed();
   const content = await summaryWidget(gladys, { language: 'en' });
@@ -88,26 +88,21 @@ test('the summary exposes total consumption, peak, solar production and autocons
 
   assert.equal(found[0].device_feature, ids(gladys).feature('power_import'), 'live consumption');
   assert.match(found[0].label.en, /T1|T2/);
-  assert.equal(found[1].value, '6', '3.5 from the grid + 2.5 self-consumed solar');
-  assert.equal(found[2].value, '3\u202f400', 'peak power, thousands grouped');
-  assert.equal(found[3].value, '4', 'solar production');
-  assert.equal(found[4].value, '62.5', '2.5 kWh self-consumed out of 4 kWh produced');
-  const rows = status(content).items;
-  assert.equal(rows[4].value, '1.5 kWh', 'injection today explains 100% autoconsumption');
-  assert.equal(rows[5].value, '230 V', 'L1 voltage');
+  assert.equal(found[1].value, '6/41.7', 'total consumption / solar share');
+  assert.equal(found[1].unit, 'kWh/%');
+  assert.equal(found[2].value, '4/62.5', 'solar production / autoconsumption');
+  assert.equal(found[3].value, '2/1.5', 'grid HP / HC');
+  assert.equal(found[4].value, '1/0.5', 'grid injection HP / HC');
+  assert.equal(found[5].value, '230/3.4', 'L1 voltage / peak kW (no cos φ yet)');
 });
 
-test('the summary shows cos φ only when the meter provides it', async () => {
+test('the summary adds cos φ to the last tile when the meter provides it', async () => {
   const gladys = createFakeGladys();
   await seed();
-  const without = await summaryWidget(gladys, { language: 'fr' });
-  assert.ok(!tiles(without).some((tile) => tile.label.fr?.includes('Facteur de puissance')));
-
   await recordReading({ date: today(), now: 220000, indices: { import_t1: 100 }, powerFactor: 0.92 });
   const content = await summaryWidget(gladys, { language: 'fr' });
-  const tile = tiles(content).find((item) => item.label.fr?.includes('Facteur de puissance'));
-  assert.equal(tile.value, '92');
-  assert.equal(tile.unit, '%');
+  const tile = tiles(content)[5];
+  assert.equal(tile.value, '92/230/3,4');
   assert.deepEqual(validateWidgetContent(content), []);
 });
 
@@ -116,13 +111,13 @@ test('the four meter indices replace the old HP/HC total tile', async () => {
   await seed();
   const content = await summaryWidget(gladys, { language: 'fr' });
   const rows = status(content).items;
-  assert.deepEqual(rows.slice(0, 4).map((row) => row.label.fr), [
+  assert.deepEqual(rows.map((row) => row.label.fr), [
     'Index consommation (HP / T1)',
     'Index consommation (HC / T2)',
     'Index production (HP / T1)',
     'Index production (HC / T2)',
   ]);
-  assert.deepEqual(rows.slice(0, 4).map((row) => row.value), ['102 kWh', '51,5 kWh', '11 kWh', '5,5 kWh']);
+  assert.deepEqual(rows.map((row) => row.value), ['102 kWh', '51,5 kWh', '11 kWh', '5,5 kWh']);
   assert.ok(!tiles(content).some((tile) => tile.label.fr === 'Total HP / HC'));
 });
 
@@ -142,7 +137,8 @@ test('the summary degrades without a solar input', async () => {
   await recordReading({ date: today(), now: 160000, indices: { import_t1: 11 } });
   const content = await summaryWidget(gladys, { language: 'fr' });
   assert.ok(!tiles(content).some((tile) => tile.unit === '%'), 'no invented autoconsumption');
-  assert.equal(status(content).items.length, 5, 'the indices and injection are still shown');
+  assert.ok(!tiles(content).some((tile) => tile.label.fr === 'Solaire / autocons.'));
+  assert.equal(status(content).items.length, 4, 'the four indices are still shown');
   assert.deepEqual(validateWidgetContent(content), []);
 });
 

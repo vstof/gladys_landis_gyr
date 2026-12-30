@@ -61,7 +61,16 @@ export function dayDiff(a, b) {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 }
 
-const emptyBucket = () => ({ import: 0, export: 0, solar: 0, hp: 0, hc: 0, phases: { 1: 0, 2: 0, 3: 0 } });
+const emptyBucket = () => ({
+  import: 0,
+  export: 0,
+  solar: 0,
+  hp: 0,
+  hc: 0,
+  export_hp: 0,
+  export_hc: 0,
+  phases: { 1: 0, 2: 0, 3: 0 },
+});
 
 function copyBucket(bucket) {
   if (!bucket || typeof bucket !== 'object') {
@@ -73,6 +82,8 @@ function copyBucket(bucket) {
     solar: Number(bucket.solar) || 0,
     hp: Number(bucket.hp) || 0,
     hc: Number(bucket.hc) || 0,
+    export_hp: Number(bucket.export_hp) || 0,
+    export_hc: Number(bucket.export_hc) || 0,
     phases: {
       1: Number(bucket.phases?.[1]) || 0,
       2: Number(bucket.phases?.[2]) || 0,
@@ -163,6 +174,8 @@ function addBucket(target, source) {
   target.solar += source.solar;
   target.hp += source.hp;
   target.hc += source.hc;
+  target.export_hp += source.export_hp;
+  target.export_hc += source.export_hc;
   for (const phase of [1, 2, 3]) {
     target.phases[phase] += source.phases[phase];
   }
@@ -222,7 +235,16 @@ function book(date, hour, field, kwh, phase = null) {
   }
   let profile = store.hours[date];
   if (!profile || typeof profile !== 'object') {
-    profile = { import: [], export: [], solar: [], hp: [], hc: [], phases: { 1: [], 2: [], 3: [] } };
+    profile = {
+      import: [],
+      export: [],
+      solar: [],
+      hp: [],
+      hc: [],
+      export_hp: [],
+      export_hc: [],
+      phases: { 1: [], 2: [], 3: [] },
+    };
     store.hours[date] = profile;
   }
   const target = phase === null ? profile[field] : profile.phases[phase];
@@ -334,10 +356,8 @@ export async function recordReading({
         const delta = value - previous;
         if (delta > 0 && delta < 100000) {
           book(date, hour, direction, delta);
-          if (direction === 'import') {
-            // HP/T1 and HC/T2 grid consumption; a single-tariff meter goes to HP.
-            book(date, hour, key.endsWith('t2') ? 'hc' : 'hp', delta);
-          }
+          // HP/T1 and HC/T2 for import and export; a single-tariff meter goes to HP.
+          book(date, hour, `${direction === 'export' ? 'export_' : ''}${key.endsWith('t2') ? 'hc' : 'hp'}`, delta);
         }
       }
       if (Number.isFinite(value)) {
@@ -484,6 +504,8 @@ export async function hourlyFor(dateKey) {
     solar: [...(profile.solar?.length === 24 ? profile.solar : new Array(24).fill(0))],
     hp: [...(profile.hp?.length === 24 ? profile.hp : new Array(24).fill(0))],
     hc: [...(profile.hc?.length === 24 ? profile.hc : new Array(24).fill(0))],
+    export_hp: [...(profile.export_hp?.length === 24 ? profile.export_hp : new Array(24).fill(0))],
+    export_hc: [...(profile.export_hc?.length === 24 ? profile.export_hc : new Array(24).fill(0))],
     phases: {
       1: [...(profile.phases?.[1]?.length === 24 ? profile.phases[1] : new Array(24).fill(0))],
       2: [...(profile.phases?.[2]?.length === 24 ? profile.phases[2] : new Array(24).fill(0))],
