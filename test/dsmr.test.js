@@ -17,11 +17,11 @@ const TELEGRAM = [
   '1-0:2.7.0(00.050*kW)',
   '0-0:96.14.0(0002)',
   '1-0:32.7.0(230.1*V)',
-  '1-0:52.7.0(001.190*A)',
-  '1-0:32.7.1(229.8*V)',
-  '1-0:52.7.1(000.900*A)',
-  '1-0:32.7.2(231.0*V)',
-  '1-0:52.7.2(001.300*A)',
+  '1-0:52.7.0(229.8*V)',
+  '1-0:72.7.0(231.0*V)',
+  '1-0:31.7.0(001.190*A)',
+  '1-0:51.7.0(000.900*A)',
+  '1-0:71.7.0(001.300*A)',
   '',
   '!1A2B\r\n',
 ].join('\r\n');
@@ -143,8 +143,24 @@ test('cos φ follows the direction the meter is in', () => {
   assert.equal(exporting.power_factor, 0.5, 'the exported pair is used when exporting');
 });
 
-test('toReadings has no power factor without both powers, nor at idle', () => {
-  assert.equal(toReadings('1-0:1.7.0(00.312*kW)').power_factor, null, 'no apparent power');
+test('toReadings computes cos φ from V and A when the ORES P1 has no kVA OBIS', () => {
+  const readings = toReadings([
+    '1-0:1.7.0(00.184*kW)',
+    '1-0:32.7.0(230*V)',
+    '1-0:52.7.0(230*V)',
+    '1-0:72.7.0(230*V)',
+    '1-0:31.7.0(001*A)',
+    '1-0:51.7.0(000*A)',
+    '1-0:71.7.0(000*A)',
+  ].join('\r\n'));
+  assert.equal(readings.voltage[2], 230, '52.7.0 is L2 voltage, not L1 current');
+  assert.equal(readings.current[1], 1, '31.7.0 is L1 current');
+  assert.equal(readings.current[3], 0);
+  assert.equal(readings.power_factor, 0.8, '184 W / (230*1 VA)');
+});
+
+test('toReadings has no power factor without power or apparent power, nor at idle', () => {
+  assert.equal(toReadings('1-0:1.7.0(00.312*kW)').power_factor, null, 'no kVA and no V/A');
   assert.equal(toReadings('1-0:9.7.0(01.000*kVA)').power_factor, null, 'no active power');
   assert.equal(toReadings('1-0:1.7.0(00.000*kW)\r\n1-0:9.7.0(00.100*kVA)').power_factor, null, 'undefined at idle');
 });

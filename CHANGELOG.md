@@ -2,6 +2,26 @@
 
 All notable changes to this integration are documented here.
 
+## [1.2.4]
+
+### Fixed
+
+- Belgian / ORES P1 phase OBIS: voltages are read from `1-0:32.7.0`,
+  `52.7.0`, `72.7.0` and currents from `1-0:31.7.0`, `51.7.0`, `71.7.0`
+  (previously a non-standard `.0/.1/.2` numbering).
+- cos φ is no longer undefined on ORES meters: they do not publish kVA
+  (`1-0:9.7.0`), so the apparent power is reconstructed from the phase voltages
+  and currents (`S = Σ(V·I)`) and cos φ = P / S. The kVA OBIS wins when present.
+
+### Added
+
+- Summary widget: tiles for **total consumption today** and **solar production**;
+  injection today and L1 voltage moved to the status rows to stay within the
+  Gladys 6-tile limit.
+- New **Compteur P1 — Réseau HP/HC** widget: today's grid consumption in HP/T1
+  and HC/T2, their total, active tariff and cumulated HP/HC counters.
+- Daily and hourly HP/HC grid consumption in `/data` statistics.
+
 ## [1.2.3]
 
 ### Added

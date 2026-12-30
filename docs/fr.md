@@ -23,11 +23,14 @@ The meter exposes **no commands**: everything is read-only.
 ### Facteur de puissance (cos φ)
 
 Le capteur `Facteur de puissance (cos φ)` est affiché en pourcentage (0–100 %).
-Il vaut simplement **cos φ = P / S** : la puissance active (`1-0:1.7.0` /
-`1-0:2.7.0`, en kW) divisée par la puissance apparente (`1-0:9.7.0` /
-`1-0:10.7.0`, en kVA) du sens dans lequel le compteur travaille. Rien n'est
-deviné : sans l'une des deux valeurs, aucun facteur n'est publié. Aucune valeur
-non plus à l'arrêt (P = 0 W), où cos φ n'a pas de sens.
+Il vaut **cos φ = P / S** : la puissance active (`1-0:1.7.0` / `1-0:2.7.0`, en
+kW) divisée par la puissance apparente du sens dans lequel le compteur
+travaille. La trame P1 d'ORES (Wallonie) ne publie pas de kVA (`1-0:9.7.0`) :
+la puissance apparente est donc reconstruite à partir des tensions et courants
+par phase mesurés par le compteur, `S = Σ(V·I)` — tensions `32.7.0` /
+`52.7.0` / `72.7.0`, courants `31.7.0` / `51.7.0` / `71.7.0`. Si le compteur
+publie `1-0:9.7.0` / `10.7.0`, cette valeur est utilisée en priorité. Aucune
+valeur n'est publiée à l'arrêt (P = 0 W), où cos φ n'a pas de sens.
 
 Pour diagnostiquer, activez les logs de débogage (`LOG_LEVEL=debug` sur le
 conteneur) : chaque payload reçu y est affiché (texte brut tronqué, puis les
@@ -100,7 +103,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.3`. Fill in the source, click
+image `ghcr.io/vstof/gladys-linky-p1:1.2.4`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
@@ -142,18 +145,22 @@ par tarif** (HP/T1, HC/T2) depuis le démarrage de l'intégration ; leur histori
 est conservé par Gladys. Ce sont des valeurs d'énergie simples, pas des index :
 aucune courbe de consommation supplémentaire n'est dérivée.
 
-Deux widgets sont disponibles :
+Trois widgets sont disponibles :
 
 1. **Compteur P1 — Résumé** : consommation instantanée et tarif actif,
-   conso/injection du jour, pic du jour, taux d'autoconsommation, tension L1,
-   facteur de puissance (si le compteur le fournit), et les quatre index du
-   compteur — consommation HP/T1, consommation HC/T2,
-   production HP/T1 et production HC/T2 (affichés en quatre lignes nommées, car
-   Gladys limite la valeur d'une tuile à 12 caractères). Les milliers utilisent
+   consommation totale du jour (réseau + solaire autoconsommé), pic du jour,
+   production solaire et taux d'autoconsommation (si une entrée solaire est
+   configurée), facteur de puissance (cos φ), puis les quatre index du compteur,
+   l'injection du jour et la tension L1 en lignes nommées (Gladys limite le widget
+   à 6 tuiles et la valeur d'une tuile à 12 caractères). Les milliers utilisent
    une espace insécable fine et les décimales une virgule en français.
 2. **Compteur P1 — Énergie** : graphique en barres empilées (heures, jours ou
    mois) avec injection (négative), consommation du réseau et autoconsommation
    solaire.
+3. **Compteur P1 — Réseau HP/HC** : consommation prélevée sur le réseau en
+   heures pleines (HP/T1) et heures creuses (HC/T2) pour la journée en cours,
+   leur total, le tarif actif et les cumuls HP/HC depuis le démarrage de
+   l'intégration.
 
 Les statistiques sont conservées dans `/data/linky-p1-stats.json` (400 jours de
 totaux, 40 jours de détail horaire).

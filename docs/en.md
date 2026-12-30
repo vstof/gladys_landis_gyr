@@ -23,10 +23,13 @@ The meter exposes **no command**: everything is read-only.
 ### Power factor (cos φ)
 
 The `Facteur de puissance (cos φ)` feature is shown in percent (0–100 %). It is
-simply **cos φ = P / S**: the active power (`1-0:1.7.0` / `1-0:2.7.0`, in kW)
-divided by the apparent power (`1-0:9.7.0` / `1-0:10.7.0`, in kVA) of the
-direction the meter is in. Nothing is guessed: without one of the two values no
-factor is published, and none at idle (P = 0 W) where cos φ is undefined.
+**cos φ = P / S**: the active power (`1-0:1.7.0` / `1-0:2.7.0`, in kW) divided
+by the apparent power of the direction the meter is in. ORES P1 (Wallonia) does
+not publish kVA (`1-0:9.7.0`), so S is reconstructed from the meter's per-phase
+voltages and currents: `S = Σ(V·I)` — voltages on `32.7.0` / `52.7.0` /
+`72.7.0`, currents on `31.7.0` / `51.7.0` / `71.7.0`. If the meter publishes
+`1-0:9.7.0` / `10.7.0`, that value wins. No value at idle (P = 0 W), where cos φ
+is undefined.
 
 To diagnose a meter, enable debug logs (`LOG_LEVEL=debug` on the container):
 every received payload is logged there (raw text truncated, then the
@@ -99,7 +102,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.3`. Fill in the source, press
+image `ghcr.io/vstof/gladys-linky-p1:1.2.4`. Fill in the source, press
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and put it in a room.
 

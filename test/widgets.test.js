@@ -12,7 +12,14 @@ import path from 'node:path';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
 import { setStatsDir, resetStats, recordReading, localDate } from '../src/stats.js';
-import { WIDGET_KEYS, registerWidgets, resetNavStateForTests, summaryWidget, energyWidget } from '../src/widgets/index.js';
+import {
+  WIDGET_KEYS,
+  registerWidgets,
+  resetNavStateForTests,
+  summaryWidget,
+  energyWidget,
+  tariffsWidget,
+} from '../src/widgets/index.js';
 
 const dirs = [];
 beforeEach(async () => {
@@ -63,17 +70,17 @@ async function seed(indices = { import_t1: 100, import_t2: 50, export_t1: 10, ex
 const tiles = (content) => content.components.filter((c) => c.type === 'value');
 const status = (content) => content.components.find((c) => c.type === 'status');
 
-test('the summary renders exactly as sent: five tiles and one four-row status', async () => {
+test('the summary renders exactly as sent: five tiles and one six-row status', async () => {
   const gladys = createFakeGladys();
   await seed();
   const content = await summaryWidget(gladys, { language: 'fr' });
   assert.equal(tiles(content).length, 5);
-  assert.equal(status(content).items.length, 4);
+  assert.equal(status(content).items.length, 6);
   assert.equal(content.components.filter((c) => c.type === 'chart').length, 0);
   assert.deepEqual(validateWidgetContent(content), []);
 });
 
-test('the summary exposes consumption, peak, autoconsumption and L1 voltage only', async () => {
+test('the summary exposes total consumption, peak, solar production and autoconsumption', async () => {
   const gladys = createFakeGladys();
   await seed();
   const content = await summaryWidget(gladys, { language: 'en' });
@@ -81,11 +88,13 @@ test('the summary exposes consumption, peak, autoconsumption and L1 voltage only
 
   assert.equal(found[0].device_feature, ids(gladys).feature('power_import'), 'live consumption');
   assert.match(found[0].label.en, /T1|T2/);
-  assert.equal(found[1].value, '3.5/1.5', 'today import / injection');
+  assert.equal(found[1].value, '6', '3.5 from the grid + 2.5 self-consumed solar');
   assert.equal(found[2].value, '3\u202f400', 'peak power, thousands grouped');
-  assert.equal(found[3].value, '62.5', '2.5 kWh self-consumed out of 4 kWh produced');
-  assert.equal(found[4].value, '230', 'only L1 voltage');
-  assert.equal(found[4].label.en, 'Voltage L1');
+  assert.equal(found[3].value, '4', 'solar production');
+  assert.equal(found[4].value, '62.5', '2.5 kWh self-consumed out of 4 kWh produced');
+  const rows = status(content).items;
+  assert.equal(rows[4].value, '1.5 kWh', 'injection today explains 100% autoconsumption');
+  assert.equal(rows[5].value, '230 V', 'L1 voltage');
 });
 
 test('the summary shows cos φ only when the meter provides it', async () => {
@@ -107,13 +116,13 @@ test('the four meter indices replace the old HP/HC total tile', async () => {
   await seed();
   const content = await summaryWidget(gladys, { language: 'fr' });
   const rows = status(content).items;
-  assert.deepEqual(rows.map((row) => row.label.fr), [
+  assert.deepEqual(rows.slice(0, 4).map((row) => row.label.fr), [
     'Index consommation (HP / T1)',
     'Index consommation (HC / T2)',
     'Index production (HP / T1)',
     'Index production (HC / T2)',
   ]);
-  assert.deepEqual(rows.map((row) => row.value), ['102 kWh', '51,5 kWh', '11 kWh', '5,5 kWh']);
+  assert.deepEqual(rows.slice(0, 4).map((row) => row.value), ['102 kWh', '51,5 kWh', '11 kWh', '5,5 kWh']);
   assert.ok(!tiles(content).some((tile) => tile.label.fr === 'Total HP / HC'));
 });
 
@@ -133,7 +142,7 @@ test('the summary degrades without a solar input', async () => {
   await recordReading({ date: today(), now: 160000, indices: { import_t1: 11 } });
   const content = await summaryWidget(gladys, { language: 'fr' });
   assert.ok(!tiles(content).some((tile) => tile.unit === '%'), 'no invented autoconsumption');
-  assert.equal(status(content).items.length, 4, 'the indices are still shown');
+  assert.equal(status(content).items.length, 5, 'the indices and injection are still shown');
   assert.deepEqual(validateWidgetContent(content), []);
 });
 
@@ -179,10 +188,10 @@ test('the day view charts the days of the current month', async () => {
   assert.deepEqual(validateWidgetContent(content), []);
 });
 
-test('registerWidgets hooks only the two declared widgets and their action', () => {
+test('registerWidgets hooks only the declared widgets and their action', () => {
   const gladys = createFakeGladys();
   registerWidgets(gladys);
-  assert.deepEqual(Object.values(WIDGET_KEYS), ['p1_summary', 'p1_energy']);
+  assert.deepEqual(Object.values(WIDGET_KEYS), ['p1_summary', 'p1_energy', 'p1_tariffs']);
   for (const key of Object.values(WIDGET_KEYS)) {
     assert.equal(typeof gladys.handlers[`widget:${key}`], 'function');
   }
@@ -190,10 +199,25 @@ test('registerWidgets hooks only the two declared widgets and their action', () 
   assert.equal(gladys.handlers['widgetAction:p1_phases'], undefined, 'the phases widget is gone');
 });
 
+test('the tariffs widget shows the grid HP/HC of the day and the cumulated counters', async () => {
+  const gladys = createFakeGladys();
+  await seed();
+  const content = await tariffsWidget(gladys, { language: 'fr' });
+  const found = tiles(content);
+
+  assert.equal(found.length, 4);
+  assert.equal(found[0].value, '2', 'HP / T1 of today');
+  assert.equal(found[1].value, '1,5', 'HC / T2 of today');
+  assert.equal(found[2].value, '3,5', 'total grid of today');
+  assert.equal(found[3].device_feature, ids(gladys).feature('tariff'), 'active tariff');
+  assert.deepEqual(status(content).items.map((item) => item.value), ['2 kWh', '1,5 kWh']);
+  assert.deepEqual(validateWidgetContent(content), []);
+});
+
 test('every text of the widgets is a multi-language object or a plain string', async () => {
   const gladys = createFakeGladys();
   await seed();
-  for (const widget of [summaryWidget, energyWidget]) {
+  for (const widget of [summaryWidget, energyWidget, tariffsWidget]) {
     const content = await widget(gladys, { language: 'en' });
     for (const component of content.components) {
       const fields = ['label', 'title', 'unit', 'text', 'name'];

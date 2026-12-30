@@ -94,9 +94,9 @@ gladys.onPoll(async (device) => {
 });
 
 // --- Dashboard widgets --------------------------------------------------------
-// Three widgets (see the manifest `widgets`): the six-tile summary, the
-// per-phase consumption and the stacked energy chart. They read the statistics
-// written by the meter (and the optional solar input), never the P1 port.
+// Three widgets (see the manifest `widgets`): the summary, the stacked energy
+// chart and the grid consumption by tariff. They read the statistics written by
+// the meter (and the optional solar input), never the P1 port.
 registerWidgets(gladys);
 
 // --- Manifest actions: buttons in the Configuration screen -------------------

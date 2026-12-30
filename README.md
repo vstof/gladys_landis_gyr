@@ -12,9 +12,10 @@ External **Gladys Assistant** integration for electricity meters that speak
   published index; the **30-minute production** is computed by the integration.
 - Counters: **consumption and injection per tariff** (HP/HC) as read-only kWh
   features, plus daily/hourly/monthly statistics kept under `/data`.
-- Dashboards: two widgets (summary with the four meter indices, stacked
-  hourly/daily/monthly energy chart) with optional **solar production** fed over
-  MQTT by the Huawei SUN2000 integration (v1.13+).
+- Dashboards: three widgets (summary with total consumption and solar
+  production, stacked hourly/daily/monthly energy chart, grid HP/HC consumption)
+  with optional **solar production** fed over MQTT by the Huawei SUN2000
+  integration (v1.13+).
 
 ## Direct USB connection (ser2net)
 
@@ -104,7 +105,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode →**
-image `ghcr.io/vstof/gladys-linky-p1:1.2.3`.
+image `ghcr.io/vstof/gladys-linky-p1:1.2.4`.
 
 After upgrading an existing install, rebuild and reinstall the new image tag so
 the container is recreated, then go to **Integrations → your integration →
@@ -120,16 +121,17 @@ not add new features to an already-created device on its own.
 | `1-0:1.8.1` / `1-0:1.8.2` | peak / off-peak imported indices (kWh) | `Index consommation …` |
 | `1-0:1.8.0` | total imported index (kWh) | `Index consommation (total)` |
 | `1-0:2.8.1` / `1-0:2.8.2` / `1-0:2.8.0` | exported indices | `Index production …` |
-| `1-0:32.7.x` | voltage of phase x+1 (V) | `Tension L1..L3` |
-| `1-0:52.7.x` | current of phase x+1 (A) | `Courant L1..L3` |
+| `1-0:32.7.0` / `52.7.0` / `72.7.0` | voltage L1 / L2 / L3 (V) | `Tension L1..L3` |
+| `1-0:31.7.0` / `51.7.0` / `71.7.0` | current L1 / L2 / L3 (A) | `Courant L1..L3` |
 | `1-0:9.7.0` / `1-0:10.7.0` | apparent power imported / exported (kVA → VA) | `Facteur de puissance (cos φ)` (%) |
 | `0-0:96.14.0` | active tariff | `Tarif actif` |
 | `0-0:96.1.1` | meter identifier | `Identifiant compteur` |
 
-cos φ = P / S is published in percent (0–100), computed from the active power
-(`1-0:1.7.0` / `1-0:2.7.0`, kW) and the apparent power (`1-0:9.7.0` /
-`1-0:10.7.0`, kVA) of the direction the meter is in. No value is published at
-idle (P = 0) or when the meter sends only one of the two.
+cos φ = P / S is published in percent (0–100), from the active power
+(`1-0:1.7.0` / `1-0:2.7.0`, kW) and the apparent power of the direction the
+meter is in. ORES P1 does not publish kVA (`9.7.0`), so S is reconstructed from
+the meter's phase voltages and currents: `S = Σ(V·I)` (VA). When the meter does
+publish kVA, that value wins. No value at idle (P = 0).
 
 Every payload received is logged at debug level (`LOG_LEVEL=debug`): the raw
 text (truncated) and the normalized readings it produced — meter telegrams and

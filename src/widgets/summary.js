@@ -1,15 +1,15 @@
 // -----------------------------------------------------------------------------
 // Widget 1 — the summary card.
 //   - live consumption + active tariff (device-bound tile)
-//   - today's consumption / injection
+//   - today's total consumption (grid + self-consumed solar)
 //   - peak power today
-//   - autoconsumption %
-//   - L1 voltage only
-//   - the four absolute meter indices (consumption and production, HP / HC)
+//   - solar production and autoconsumption % (when a solar input is configured)
+//   - power factor cos φ (when the meter provides the values it needs)
+//   - four absolute meter indices + today's injection / L1 voltage as rows
 //
-// Gladys caps a tile's value at 12 characters; four indices cannot fit there.
-// They are shown as a labelled status block instead — four readable rows with
-// their exact names, never a truncated number.
+// Gladys caps a widget at 6 value tiles and a tile's value at 12 characters.
+// The secondary figures and the four indices therefore live in a labelled
+// status block, readable and never truncated.
 // -----------------------------------------------------------------------------
 
 import { W, formatNumber, featureExternalId } from './shared.js';
@@ -17,13 +17,12 @@ import { snapshot } from '../stats.js';
 
 const tariffLabel = (tariff) => (tariff === '2' ? 'HC / T2' : tariff === '1' ? 'HP / T1' : 'T1');
 
-const pair = (a, b, language, digits = 1) =>
-  `${formatNumber(a, language, digits)}/${formatNumber(b, language, digits)}`;
-
 export async function summaryWidget(gladys, { language = 'en' } = {}) {
   const stats = await snapshot();
   const live = stats.live ?? { voltage: {} };
+  const today = stats.today ?? {};
   const tariff = tariffLabel(stats.live?.tariff);
+  const selfConsumed = Math.max(0, today.solar - today.export);
 
   const components = [
     {
@@ -38,13 +37,12 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
     },
     {
       type: 'value',
-      value: pair(stats.today.import, stats.today.export, language),
+      // Everything that was consumed: what came from the grid plus the solar
+      // production that did not go back to the grid (same rule as the chart).
+      value: formatNumber(today.import + selfConsumed, language, 1),
       unit: 'kWh',
-      label: {
-        en: 'Use / inject. today',
-        fr: 'Conso / inject. jour',
-      },
-      icon: 'refresh-cw',
+      label: { en: 'Total consumption', fr: 'Consommation totale' },
+      icon: 'activity',
       color: W.PRIMARY,
     },
     {
@@ -60,6 +58,14 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
   if (stats.autoconsumption !== null) {
     components.push({
       type: 'value',
+      value: formatNumber(today.solar, language, 1),
+      unit: 'kWh',
+      label: { en: 'Solar production', fr: 'Production solaire' },
+      icon: 'sun',
+      color: W.WARNING,
+    });
+    components.push({
+      type: 'value',
       value: formatNumber(stats.autoconsumption, language, 1),
       unit: '%',
       label: { en: 'Autoconsumption', fr: 'Autoconsommation' },
@@ -68,19 +74,8 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
     });
   }
 
-  if (Number.isFinite(live.voltage?.[1])) {
-    components.push({
-      type: 'value',
-      value: formatNumber(live.voltage[1], language, 1),
-      unit: 'V',
-      label: { en: 'Voltage L1', fr: 'Tension L1' },
-      icon: 'activity',
-      color: W.PRIMARY,
-    });
-  }
-
-  // cos φ is stored as a 0..1 ratio; only show it when the meter published
-  // both the active and the apparent power it is computed from.
+  // cos φ is stored as a 0..1 ratio; only show it when P and S were available
+  // (kVA OBIS, or the meter's per-phase voltages and currents).
   if (Number.isFinite(live.power_factor)) {
     components.push({
       type: 'value',
@@ -93,36 +88,46 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
   }
 
   const indices = stats.indices ?? {};
-  const indexRow = (label, value, color) => ({
+  const row = (label, value, color) => ({
     label,
-    value: formatNumber(value, language, 1) + ' kWh',
+    value: `${formatNumber(value, language, 1)} kWh`,
     color,
   });
-  components.push({
-    type: 'status',
-    items: [
-      indexRow(
-        { en: 'Index consumption (HP / T1)', fr: 'Index consommation (HP / T1)' },
-        indices.import_t1,
-        W.PRIMARY,
-      ),
-      indexRow(
-        { en: 'Index consumption (HC / T2)', fr: 'Index consommation (HC / T2)' },
-        indices.import_t2,
-        W.INFO,
-      ),
-      indexRow(
-        { en: 'Index production (HP / T1)', fr: 'Index production (HP / T1)' },
-        indices.export_t1,
-        W.SUCCESS,
-      ),
-      indexRow(
-        { en: 'Index production (HC / T2)', fr: 'Index production (HC / T2)' },
-        indices.export_t2,
-        W.WARNING,
-      ),
-    ],
-  });
+  const items = [
+    row(
+      { en: 'Index consumption (HP / T1)', fr: 'Index consommation (HP / T1)' },
+      indices.import_t1,
+      W.PRIMARY,
+    ),
+    row(
+      { en: 'Index consumption (HC / T2)', fr: 'Index consommation (HC / T2)' },
+      indices.import_t2,
+      W.INFO,
+    ),
+    row(
+      { en: 'Index production (HP / T1)', fr: 'Index production (HP / T1)' },
+      indices.export_t1,
+      W.SUCCESS,
+    ),
+    row(
+      { en: 'Index production (HC / T2)', fr: 'Index production (HC / T2)' },
+      indices.export_t2,
+      W.WARNING,
+    ),
+    row(
+      { en: 'Injection today', fr: 'Injection aujourd’hui' },
+      today.export,
+      W.SUCCESS,
+    ),
+  ];
+  if (Number.isFinite(live.voltage?.[1])) {
+    items.push({
+      label: { en: 'Voltage L1', fr: 'Tension L1' },
+      value: `${formatNumber(live.voltage[1], language, 1)} V`,
+      color: W.PRIMARY,
+    });
+  }
+  components.push({ type: 'status', items });
 
   return { ttl_seconds: 60, components };
 }

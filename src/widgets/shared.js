@@ -73,4 +73,5 @@ export function formatKwh(value, language) {
 export const WIDGET_KEYS = {
   summary: 'p1_summary',
   energy: 'p1_energy',
+  tariffs: 'p1_tariffs',
 };

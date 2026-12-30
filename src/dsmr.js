@@ -130,12 +130,18 @@ const OBIS_RULES = [
   { re: /^0-0:96\.14\.0$/, kind: 'tariff' },
   { re: /^0-0:96\.1\.[01]$/, kind: 'meter_id' },
   { re: /^0-0:1\.0\.0$/, kind: 'timestamp' },
-  { re: /^1-0:32\.7\.([0-9])$/, kind: 'voltage', phase: 1 },
-  { re: /^1-0:52\.7\.([0-9])$/, kind: 'current', phase: 1 },
+  // Belgian / DSMR phase numbering (ORES P1 e-MUCS): voltages on 32/52/72.7.0,
+  // currents on 31/51/71.7.0.
+  { re: /^1-0:32\.7\.0$/, kind: 'voltage', phase: 1 },
+  { re: /^1-0:52\.7\.0$/, kind: 'voltage', phase: 2 },
+  { re: /^1-0:72\.7\.0$/, kind: 'voltage', phase: 3 },
+  { re: /^1-0:31\.7\.0$/, kind: 'current', phase: 1 },
+  { re: /^1-0:51\.7\.0$/, kind: 'current', phase: 2 },
+  { re: /^1-0:71\.7\.0$/, kind: 'current', phase: 3 },
   { re: /^0-0:96\.7\.21$/, kind: 'power_failures' },
   { re: /^0-0:96\.7\.19$/, kind: 'voltage_dips' },
-  // Apparent power (kVA): with the active power above it gives cos φ (see
-  // derivePowerFactor). Nothing else is needed on the meters this drives.
+  // Apparent power (kVA): published by some meters, otherwise inferred from
+  // the phase voltages and currents (see derivePowerFactor).
   { re: /^1-0:9\.7\.0$/, kind: 'apparent_import' },
   { re: /^1-0:10\.7\.0$/, kind: 'apparent_export' },
 ];
@@ -287,16 +293,30 @@ function kindForObis(code) {
 }
 
 /**
- * cos φ = P / S: the active power (kW) over the apparent power (kVA) of the
- * direction the meter is in. Both come from the meter itself; without one of
- * them there is no value (and none at idle: cos φ is undefined when P = 0).
+ * cos φ = P / S, both in the same unit (W and VA): the active power over the
+ * apparent power of the direction the meter is in. ORES P1 does not publish
+ * kVA (9.7.0), so S is reconstructed from the phase voltages and currents:
+ * S = Σ(V·I), in VA. No value at idle (cos φ is undefined when P = 0).
  */
 function derivePowerFactor(readings) {
   const importing = Math.abs(readings.power.import ?? 0) >= Math.abs(readings.power.export ?? 0);
   const direction = importing ? 'import' : 'export';
   const active = Math.abs(readings.power[direction] ?? 0);
-  const apparent = readings.apparent[direction];
-  if (!(active > 0) || !Number.isFinite(apparent) || apparent <= 0) {
+  if (!(active > 0)) {
+    return null;
+  }
+  let apparent = readings.apparent[direction];
+  if (!Number.isFinite(apparent) || apparent <= 0) {
+    apparent = 0;
+    for (const phase of [1, 2, 3]) {
+      const volts = readings.voltage[phase];
+      const amps = readings.current[phase];
+      if (Number.isFinite(volts) && Number.isFinite(amps) && volts > 0 && amps > 0) {
+        apparent += volts * amps;
+      }
+    }
+  }
+  if (!(apparent > 0)) {
     return null;
   }
   // Noise in the telegram could give P > S: a ratio never exceeds 1.

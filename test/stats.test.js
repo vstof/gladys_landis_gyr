@@ -70,6 +70,18 @@ test('index deltas feed the per-tariff counters and today consumption', async ()
   assert.ok(Math.abs(stats.today.export - 1) < 1e-9);
 });
 
+test('today consumption is split between HP and HC', async () => {
+  await recordReading(base({ indices: { import_t1: 100, import_t2: 50 } }));
+  await recordReading(base({ now: 160000, indices: { import_t1: 102.5, import_t2: 51.5 } }));
+  const stats = await snapshot();
+  assert.ok(Math.abs(stats.today.hp - 2.5) < 1e-9);
+  assert.ok(Math.abs(stats.today.hc - 1.5) < 1e-9);
+  assert.ok(Math.abs(stats.today.hp + stats.today.hc - stats.today.import) < 1e-9);
+  const hourly = await hourlyFor(today());
+  assert.ok(Math.abs(hourly.hp[12] - 2.5) < 1e-9);
+  assert.ok(Math.abs(hourly.hc[12] - 1.5) < 1e-9);
+});
+
 test('a total index is used when the meter has no tiers', async () => {
   await recordReading(base({ indices: { import_total: 100, export_total: 20 } }));
   await recordReading(base({ indices: { import_total: 101.2, export_total: 20.3 } }));
