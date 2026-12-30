@@ -3,14 +3,14 @@
 //   1. live consumption + active tariff (device-bound tile)
 //   2. total consumption / solar share of consumption %
 //   3. solar production / autoconsumption %
-//   4. grid consumption HP / HC
-//   5. grid injection HP / HC
+//   4. grid consumption HP / HC (today's index deltas, kWh)
+//   5. grid injection HP / HC (today's index deltas, kWh)
 //   6. cos φ % / L1 voltage / peak power (kW)
 //   + the four absolute meter indices as labelled rows
 //
-// Gladys caps a widget at 6 value tiles and a tile's value at 12 characters, so
-// related figures share one tile with a "/" and the first number is rounded
-// down if the combined string would not fit.
+// Each figure carries its own unit right after the number (e.g. "6 kWh/41,7 %").
+// Gladys caps a tile's value at 12 characters, so the helper tries compact
+// spellings and lower precision before falling back.
 // -----------------------------------------------------------------------------
 
 import { W, formatNumber, featureExternalId } from './shared.js';
@@ -18,13 +18,29 @@ import { snapshot } from '../stats.js';
 
 const tariffLabel = (tariff) => (tariff === '2' ? 'HC / T2' : tariff === '1' ? 'HP / T1' : 'T1');
 
-const combined = (a, b, language, digitsA = 1, digitsB = 1) => {
-  let text = `${formatNumber(a, language, digitsA)}/${formatNumber(b, language, digitsB)}`;
-  if (text.length > 12 && digitsA > 0) {
-    text = `${formatNumber(a, language, 0)}/${formatNumber(b, language, digitsB)}`;
+/**
+ * Join `[{ value, unit, decimals? }]` into a compact string with the unit after
+ * each number, within Gladys' 12-character limit.
+ */
+function tileValue(parts, language) {
+  const render = (digits, space) =>
+    parts
+      .map(({ value, unit, decimals = 1 }) =>
+        `${formatNumber(value, language, Math.min(digits, decimals))}${space ? ' ' : ''}${unit}`,
+      )
+      .join('/');
+  for (const [digits, space] of [
+    [1, true],
+    [1, false],
+    [0, false],
+  ]) {
+    const text = render(digits, space);
+    if (text.length <= 12) {
+      return text;
+    }
   }
-  return text;
-};
+  return render(0, false).slice(0, 12);
+}
 
 export async function summaryWidget(gladys, { language = 'en' } = {}) {
   const stats = await snapshot();
@@ -33,7 +49,8 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
   const tariff = tariffLabel(stats.live?.tariff);
   const selfConsumed = Math.max(0, today.solar - today.export);
   const totalConsumption = today.import + selfConsumed;
-  const solarShare = totalConsumption > 0 ? (selfConsumed / totalConsumption) * 100 : null;
+  const solarShare =
+    stats.autoconsumption !== null && totalConsumption > 0 ? (selfConsumed / totalConsumption) * 100 : null;
 
   const components = [
     {
@@ -46,59 +63,91 @@ export async function summaryWidget(gladys, { language = 'en' } = {}) {
       icon: 'zap',
       color: W.WARNING,
     },
-    {
+  ];
+
+  if (solarShare !== null) {
+    components.push({
       type: 'value',
-      value: solarShare === null ? formatNumber(totalConsumption, language, 1) : combined(totalConsumption, solarShare, language),
-      unit: solarShare === null ? 'kWh' : 'kWh/%',
+      value: tileValue(
+        [
+          { value: totalConsumption, unit: 'kWh' },
+          { value: solarShare, unit: '%' },
+        ],
+        language,
+      ),
       label: { en: 'Total / solar share', fr: 'Total / part solaire' },
       icon: 'activity',
       color: W.PRIMARY,
-    },
-  ];
+    });
+  } else {
+    components.push({
+      type: 'value',
+      value: `${formatNumber(totalConsumption, language, 1)} kWh`,
+      label: { en: 'Total consumption', fr: 'Consommation totale' },
+      icon: 'activity',
+      color: W.PRIMARY,
+    });
+  }
 
   if (stats.autoconsumption !== null) {
     components.push({
       type: 'value',
-      value: combined(today.solar, stats.autoconsumption, language),
-      unit: 'kWh/%',
+      value: tileValue(
+        [
+          { value: today.solar, unit: 'kWh' },
+          { value: stats.autoconsumption, unit: '%' },
+        ],
+        language,
+      ),
       label: { en: 'Solar / autoconsump.', fr: 'Solaire / autocons.' },
       icon: 'sun',
       color: W.SUCCESS,
     });
   }
 
+  // Daily tariff deltas from the meter's cumulative indices (kWh), not live power.
   components.push(
     {
       type: 'value',
-      value: combined(today.hp, today.hc, language),
-      unit: 'kWh',
-      label: { en: 'Grid HP / HC', fr: 'Réseau HP / HC' },
+      value: tileValue(
+        [
+          { value: today.hp, unit: 'kWh' },
+          { value: today.hc, unit: 'kWh' },
+        ],
+        language,
+      ),
+      label: { en: 'Grid HP / HC today', fr: 'Réseau HP/HC du jour' },
       icon: 'zap',
       color: W.WARNING,
     },
     {
       type: 'value',
-      value: combined(today.export_hp, today.export_hc, language),
-      unit: 'kWh',
-      label: { en: 'Inject. HP / HC', fr: 'Injection HP / HC' },
+      value: tileValue(
+        [
+          { value: today.export_hp, unit: 'kWh' },
+          { value: today.export_hc, unit: 'kWh' },
+        ],
+        language,
+      ),
+      label: { en: 'Inject. HP / HC today', fr: 'Injection HP/HC du jour' },
       icon: 'refresh-cw',
       color: W.SUCCESS,
     },
   );
 
-  // cos φ in %, L1 voltage in V and peak power in kW, joined in one 12-char value.
+  // cos φ in %, L1 voltage in V and peak power in kW.
   const liveParts = [];
   if (Number.isFinite(live.power_factor)) {
-    liveParts.push(formatNumber(live.power_factor * 100, language));
+    liveParts.push({ value: live.power_factor * 100, unit: '%', decimals: 0 });
   }
   if (Number.isFinite(live.voltage?.[1])) {
-    liveParts.push(formatNumber(live.voltage[1], language));
+    liveParts.push({ value: live.voltage[1], unit: 'V', decimals: 0 });
   }
-  liveParts.push(formatNumber(stats.peak_w / 1000, language, 1));
+  liveParts.push({ value: stats.peak_w / 1000, unit: 'kW' });
   components.push({
     type: 'value',
-    value: liveParts.join('/'),
-    label: { en: 'cosφ% / V / peak kW', fr: 'cosφ% / V / pic kW' },
+    value: tileValue(liveParts, language),
+    label: { en: 'cosφ % / V / peak kW', fr: 'cosφ % / V / pic kW' },
     icon: 'activity',
     color: W.INFO,
   });

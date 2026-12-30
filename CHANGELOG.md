@@ -2,6 +2,16 @@
 
 All notable changes to this integration are documented here.
 
+## [1.2.7]
+
+### Changed
+
+- Summary tiles now put each unit right after its number (e.g.
+  `6 kWh/41,7 %`, `2kWh/1,5kWh`, `92%/230V/3kW`), staying within Gladys'
+  12-character value limit by compacting the spelling and precision when needed.
+- Tiles 4 and 5 are explicitly labelled "du jour" / "today": they show the
+  daily HP/HC deltas of the cumulative indices, not instantaneous power.
+
 ## [1.2.6]
 
 ### Changed

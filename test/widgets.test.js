@@ -88,12 +88,12 @@ test('the summary combines consumption, solar, HP/HC and live values in six tile
 
   assert.equal(found[0].device_feature, ids(gladys).feature('power_import'), 'live consumption');
   assert.match(found[0].label.en, /T1|T2/);
-  assert.equal(found[1].value, '6/41.7', 'total consumption / solar share');
-  assert.equal(found[1].unit, 'kWh/%');
-  assert.equal(found[2].value, '4/62.5', 'solar production / autoconsumption');
-  assert.equal(found[3].value, '2/1.5', 'grid HP / HC');
-  assert.equal(found[4].value, '1/0.5', 'grid injection HP / HC');
-  assert.equal(found[5].value, '230/3.4', 'L1 voltage / peak kW (no cos φ yet)');
+  assert.equal(found[1].value, '6 kWh/41.7 %', 'total consumption / solar share');
+  assert.equal(found[2].value, '4 kWh/62.5 %', 'solar production / autoconsumption');
+  assert.equal(found[3].value, '2kWh/1.5kWh', 'daily grid HP / HC');
+  assert.equal(found[4].value, '1kWh/0.5kWh', 'daily grid injection HP / HC');
+  assert.equal(found[5].value, '230 V/3.4 kW', 'L1 voltage / peak kW (no cos φ yet)');
+  assert.ok(found.every((tile) => tile.unit === undefined), 'each figure carries its own unit');
 });
 
 test('the summary adds cos φ to the last tile when the meter provides it', async () => {
@@ -102,7 +102,7 @@ test('the summary adds cos φ to the last tile when the meter provides it', asyn
   await recordReading({ date: today(), now: 220000, indices: { import_t1: 100 }, powerFactor: 0.92 });
   const content = await summaryWidget(gladys, { language: 'fr' });
   const tile = tiles(content)[5];
-  assert.equal(tile.value, '92/230/3,4');
+  assert.equal(tile.value, '92%/230V/3kW');
   assert.deepEqual(validateWidgetContent(content), []);
 });
 
@@ -136,8 +136,8 @@ test('the summary degrades without a solar input', async () => {
   await recordReading({ date: today(), indices: { import_t1: 10 } });
   await recordReading({ date: today(), now: 160000, indices: { import_t1: 11 } });
   const content = await summaryWidget(gladys, { language: 'fr' });
-  assert.ok(!tiles(content).some((tile) => tile.unit === '%'), 'no invented autoconsumption');
-  assert.ok(!tiles(content).some((tile) => tile.label.fr === 'Solaire / autocons.'));
+  assert.ok(!tiles(content).some((tile) => tile.label.fr === 'Total / part solaire'), 'no invented solar share');
+  assert.ok(!tiles(content).some((tile) => tile.label.fr === 'Solaire / autocons.'), 'no invented autoconsumption');
   assert.equal(status(content).items.length, 4, 'the four indices are still shown');
   assert.deepEqual(validateWidgetContent(content), []);
 });
