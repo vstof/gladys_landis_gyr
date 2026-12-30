@@ -19,6 +19,8 @@ export const DEFAULT_CONFIG = {
   solar_mqtt_host: '', // empty + MQTT meter source => reuse `host`
   solar_mqtt_port: 1883,
   solar_mqtt_topic: 'gladys/solar/huawei',
+  solar_mqtt_username: '',
+  solar_mqtt_password: '',
   solar_http_url: '',
 };
 
@@ -51,6 +53,12 @@ export function normalizeConfig(raw = {}) {
       (sourceType === 'mqtt' && solarInput === 'mqtt' ? String(raw.host ?? '').trim() : ''),
     solar_mqtt_port: Number.isFinite(solarPort) && solarPort > 0 ? Math.min(solarPort, 65535) : DEFAULT_CONFIG.solar_mqtt_port,
     solar_mqtt_topic: String(raw.solar_mqtt_topic ?? DEFAULT_CONFIG.solar_mqtt_topic).trim(),
+    // Dedicated solar credentials, falling back to the meter's MQTT ones so
+    // existing configurations keep working unchanged.
+    solar_mqtt_username:
+      String(raw.solar_mqtt_username ?? '').trim() || String(raw.mqtt_username ?? DEFAULT_CONFIG.mqtt_username).trim(),
+    solar_mqtt_password:
+      String(raw.solar_mqtt_password ?? '') || String(raw.mqtt_password ?? DEFAULT_CONFIG.mqtt_password),
     solar_http_url: String(raw.solar_http_url ?? DEFAULT_CONFIG.solar_http_url).trim(),
   };
 }

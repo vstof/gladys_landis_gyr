@@ -100,7 +100,7 @@ npm run build:image     # docker build + io.gladysassistant.manifest label
 ```
 
 Then Gladys → **Integrations → Install an integration → Developer mode** →
-image `ghcr.io/vstof/gladys-linky-p1:1.2.2`. Fill in the source, click
+image `ghcr.io/vstof/gladys-linky-p1:1.2.3`. Fill in the source, click
 **"Test the connection"**, then create the **"Compteur P1 (Linky)"** device
 from Discovery and place it in a room.
 
@@ -162,10 +162,18 @@ totaux, 40 jours de détail horaire).
 avec le réseau, pas la toiture. Pour obtenir une autoconsommation exacte, activez
 la publication MQTT dans l'intégration **Huawei SUN2000** (v1.13+), puis choisissez
 **Entrée solaire = MQTT** ici avec le même topic (par défaut
-`gladys/solar/huawei`). Toute URL HTTP renvoyant `{"power": W}` ou
-`{"total": kWh}` convient aussi. Sans entrée solaire, les tuiles correspondantes
-sont omises et le graphique n'affiche que réseau et injection — aucune valeur
-n'est inventée.
+`gladys/solar/huawei`), le même port (1883) et les identifiants du broker.
+Les champs **Utilisateur / Mot de passe du broker solaire** sont indépendants
+de ceux du compteur : laissez-les vides pour réutiliser les identifiants MQTT
+du compteur. Si la source du compteur est TCP/HTTP, renseignez explicitement
+**Adresse du broker solaire** (elle n'est déduite de l'adresse du lecteur que
+quand la source du compteur est MQTT). Le bouton **« Tester l'entrée solaire »**
+s'abonne au topic solaire (ou interroge l'URL) pendant quelques secondes et
+affiche la première valeur reçue : il diagnostique le lien solaire indépendamment
+de « Tester la connexion », qui ne teste que le compteur. Toute URL HTTP
+renvoyant `{"power": W}` ou `{"total": kWh}` convient aussi. Sans entrée solaire,
+les tuiles correspondantes sont omises et le graphique n'affiche que réseau et
+injection — aucune valeur n'est inventée.
 
 Avec `LOG_LEVEL=debug` sur le conteneur, chaque message solaire reçu est tracé
 (topic MQTT et contenu brut, puis la valeur normalisée) : c'est le moyen de

@@ -27,7 +27,7 @@ import {
 import { toReadings, hasReadings } from '../dsmr.js';
 import { createProductionTracker, createFileStorage } from '../production.js';
 import { localDate, recordReading } from '../stats.js';
-import { getSolarSnapshot } from '../solar.js';
+import { getSolarSnapshot, probeSolarInput } from '../solar.js';
 import { probe, describeReadings } from '../probe.js';
 
 const DEVICE_TYPE = 'meter';
@@ -378,7 +378,7 @@ export const meter = {
         // No power-factor type in Gladys: a generic decimal in % is the only
         // representation the host validates and charts out of the box.
         {
-          name: 'Facteur de puissance (cos φ)',
+          name: 'Facteur de puissance (cos phi)',
           external_id: ids.feature(FEATURE.POWER_FACTOR),
           category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
           type: DEVICE_FEATURE_TYPES.SENSOR.DECIMAL,
@@ -506,6 +506,12 @@ export const meter = {
       const readings = await runProbe(config);
       await reportConnection(gladys, true);
       return describeReadings(readings);
+    },
+
+    // Manifest action: "Test the solar input" — diagnoses the MQTT/HTTP solar
+    // link independently of the meter source.
+    async test_solar_input(gladys, { config, runSolarProbe = probeSolarInput }) {
+      return runSolarProbe(config);
     },
   },
 

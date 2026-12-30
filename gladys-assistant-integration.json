@@ -6,8 +6,8 @@
     "en": "Reads a P1/DSMR electricity meter (Landis+Gyr E360, Linky): power, energy, voltage and current.",
     "fr": "Lit un compteur P1/DSMR (Landis+Gyr E360, Linky) : puissance, énergie, tension et courant."
   },
-  "version": "1.2.2",
-  "docker_image": "ghcr.io/vstof/gladys-linky-p1:1.2.2",
+  "version": "1.2.3",
+  "docker_image": "ghcr.io/vstof/gladys-linky-p1:1.2.3",
   "gladys_version": ">=5.3.0",
   "categories": ["energy"],
   "keywords": ["linky", "p1", "dsmr", "e360", "compteur"],
@@ -168,6 +168,26 @@
       "default": "gladys/solar/huawei"
     },
     {
+      "key": "solar_mqtt_username",
+      "type": "string",
+      "label": { "en": "Solar broker username", "fr": "Utilisateur du broker solaire" },
+      "description": {
+        "en": "Leave empty to reuse the meter's MQTT username.",
+        "fr": "Laisser vide pour réutiliser l'utilisateur MQTT du compteur."
+      },
+      "required": false
+    },
+    {
+      "key": "solar_mqtt_password",
+      "type": "secret",
+      "label": { "en": "Solar broker password", "fr": "Mot de passe du broker solaire" },
+      "description": {
+        "en": "Leave empty to reuse the meter's MQTT password.",
+        "fr": "Laisser vide pour réutiliser le mot de passe MQTT du compteur."
+      },
+      "required": false
+    },
+    {
       "key": "solar_http_url",
       "type": "string",
       "label": { "en": "Solar URL", "fr": "URL solaire" },
@@ -186,6 +206,15 @@
       "description": {
         "en": "Reads the meter for a few seconds and reports power, energy and voltage.",
         "fr": "Lit le compteur pendant quelques secondes et affiche puissance, énergie et tension."
+      },
+      "timeout_seconds": 30
+    },
+    {
+      "key": "test_solar_input",
+      "label": { "en": "Test the solar input", "fr": "Tester l'entrée solaire" },
+      "description": {
+        "en": "Subscribes to the solar topic (or polls the solar URL) for a few seconds and reports the first reading.",
+        "fr": "S'abonne au topic solaire (ou interroge l'URL solaire) pendant quelques secondes et affiche la première valeur reçue."
       },
       "timeout_seconds": 30
     }

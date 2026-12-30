@@ -253,6 +253,20 @@ test('the test_connection action explains an unreadable payload', () => {
   assert.match(message.en, /no known value/);
 });
 
+test('the test_solar_input action reports the solar probe message', async () => {
+  const gladys = createFakeGladys();
+  const message = await meter.actions.test_solar_input(gladys, {
+    fields: {},
+    config,
+    runSolarProbe: async () => ({
+      en: 'Solar OK (MQTT gladys/solar/huawei): power 1234 W.',
+      fr: 'Entrée solaire OK (MQTT gladys/solar/huawei) : puissance 1234 W.',
+    }),
+  });
+  assert.match(message.en, /Solar OK/);
+  assert.match(message.fr, /Entrée solaire OK/);
+});
+
 test('findBlueprintByDevice routes the device back to its blueprint', () => {
   const gladys = createFakeGladys();
   assert.equal(findBlueprintByDevice(gladys, { external_id: meter.deviceExternalId(gladys) }), meter);

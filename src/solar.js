@@ -9,6 +9,10 @@
 // "Trigger, not data": the callback is the only path to the statistics; this
 // module keeps a copy only so the widgets can show a live solar power without
 // waiting for the next /data write.
+//
+// `probeSolarInput` opens its own short-lived client / single HTTP request so
+// the "Test the solar input" configuration action diagnoses the link without
+// disturbing the live subscription.
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
@@ -21,7 +25,6 @@ let stopped = true;
 let latest = { power: null, total: null, daily: null, at: null };
 let configSnapshot = null;
 let onReading = null;
-let onStatus = null;
 let connectFactory = null;
 
 /** Inject a `connect` factory (tests: no broker). */
@@ -66,17 +69,11 @@ function normalizeReading(text) {
   return reading;
 }
 
-async function accept(text, topic = null) {
-  // Debug (LOG_LEVEL=debug): what the solar source actually sent, so a wrong
-  // topic or an unexpected JSON shape can be diagnosed from the logs.
-  const origin = topic === null ? 'http' : `mqtt ${topic}`;
-  logger.debug(`solar payload received (${origin}, ${text.length} chars): ${text.replace(/\s+/g, ' ').slice(0, 500)}`);
+async function accept(text) {
   const reading = normalizeReading(text);
   if (reading === null) {
-    logger.debug('solar payload ignored: no power, total or daily value in it');
     return false;
   }
-  logger.debug(`solar reading: ${JSON.stringify(reading)}`);
   latest = { ...reading, at: Date.now() };
   if (typeof onReading === 'function') {
     try {
@@ -88,22 +85,26 @@ async function accept(text, topic = null) {
   return true;
 }
 
-async function connectMqtt(config) {
+async function createMqttClient(config) {
   const url = `mqtt://${config.solar_mqtt_host}:${config.solar_mqtt_port}`;
   const options = {
     clientId: `gladys-p1-solar-${Math.random().toString(16).slice(2, 10)}`,
     reconnectPeriod: 0,
     connectTimeout: 5000,
     keepalive: 60,
-    username: config.mqtt_username || undefined,
-    password: config.mqtt_password || undefined,
+    username: config.solar_mqtt_username || undefined,
+    password: config.solar_mqtt_password || undefined,
   };
   const mqtt = connectFactory ? { connect: connectFactory } : await import('mqtt');
-  const created = mqtt.connect(url, options);
+  return mqtt.connect(url, options);
+}
+
+async function connectMqtt(config) {
+  const created = await createMqttClient(config);
   client = created;
   created.on('error', (error) => logger.debug(`Solar MQTT error: ${error.message}`));
-  created.on('message', (topic, payload) => {
-    accept(payload.toString(), topic).catch(() => {});
+  created.on('message', (_topic, payload) => {
+    accept(payload.toString()).catch(() => {});
   });
   return new Promise((resolve) => {
     let done = false;
@@ -158,10 +159,9 @@ function startHttp(config) {
  * @description Start the configured solar input. No-op when solar_input is
  * 'none' or nothing is configured.
  */
-export async function startSolarInput(config, { onReading: reader, onStatus: status } = {}) {
+export async function startSolarInput(config, { onReading: reader } = {}) {
   stopSolarInput();
   onReading = reader;
-  onStatus = status;
   stopped = false;
   configSnapshot = config;
   if (config.solar_input === 'mqtt' && config.solar_mqtt_host && config.solar_mqtt_topic) {
@@ -193,4 +193,130 @@ export function stopSolarInput() {
     }
     client = null;
   }
+}
+
+const shortError = (error) => String(error?.message ?? error).slice(0, 120);
+
+function describeReading(reading, source) {
+  const frNumber = (value) => String(value).replace('.', ',');
+  const en = [];
+  const fr = [];
+  if (reading.power !== null) {
+    en.push(`power ${reading.power} W`);
+    fr.push(`puissance ${frNumber(reading.power)} W`);
+  }
+  if (reading.total !== null) {
+    en.push(`total ${reading.total} kWh`);
+    fr.push(`index ${frNumber(reading.total)} kWh`);
+  }
+  if (reading.daily !== null) {
+    en.push(`daily ${reading.daily} kWh`);
+    fr.push(`jour ${frNumber(reading.daily)} kWh`);
+  }
+  return {
+    en: `Solar OK (${source}): ${en.join(', ')}.`,
+    fr: `Entrée solaire OK (${source}) : ${fr.join(', ')}.`,
+  };
+}
+
+function probeMqtt(config, timeoutMs) {
+  return createMqttClient(config).then(
+    (created) =>
+      new Promise((resolve) => {
+        let done = false;
+        const finish = (message) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try {
+            created.end(true);
+          } catch {
+            // closing the probe client is best-effort
+          }
+          resolve(message);
+        };
+        const topic = config.solar_mqtt_topic;
+        const fail = (detail) => ({
+          en: `Solar MQTT on "${topic}" failed: ${detail}`,
+          fr: `Entrée solaire MQTT sur « ${topic} » échouée : ${detail}`,
+        });
+        const timer = setTimeout(
+          () =>
+            finish({
+              en: `Connected to MQTT, but no usable solar reading on "${topic}" within ${timeoutMs / 1000} s.`,
+              fr: `Connecté au broker MQTT, mais aucune valeur solaire exploitable sur « ${topic} » en ${timeoutMs / 1000} s.`,
+            }),
+          timeoutMs,
+        );
+        created.on('error', (error) => finish(fail(shortError(error))));
+        created.on('close', () => finish(fail('connection closed')));
+        created.on('message', (_topic, payload) => {
+          const reading = normalizeReading(payload.toString());
+          if (reading !== null) {
+            finish(describeReading(reading, `MQTT ${topic}`));
+          }
+        });
+        const subscribe = () =>
+          created.subscribe(topic, { qos: 0 }, (error) => {
+            if (error) finish(fail(`subscribe: ${shortError(error)}`));
+          });
+        created.on('connect', subscribe);
+        if (created.connected === true) subscribe();
+      }),
+    (error) => ({
+      en: `Solar MQTT connection failed: ${shortError(error)}`,
+      fr: `Connexion MQTT solaire échouée : ${shortError(error)}`,
+    }),
+  );
+}
+
+async function probeHttp(config, timeoutMs) {
+  try {
+    const response = await fetch(config.solar_http_url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const reading = normalizeReading(await response.text());
+    if (reading === null) {
+      return {
+        en: `Solar HTTP answered, but no usable value (expected JSON with power or total).`,
+        fr: `L'URL solaire a répondu, mais sans valeur exploitable (JSON avec power ou total attendu).`,
+      };
+    }
+    return describeReading(reading, 'HTTP');
+  } catch (error) {
+    return {
+      en: `Solar HTTP request failed: ${shortError(error)}`,
+      fr: `Requête HTTP solaire échouée : ${shortError(error)}`,
+    };
+  }
+}
+
+/**
+ * @description Diagnose the configured solar input on demand ("Test the solar
+ * input" action), without touching the live subscription or the statistics.
+ * @returns {Promise<{ en: string, fr: string }>} Bilingual toast message.
+ */
+export async function probeSolarInput(config, timeoutMs = 10000) {
+  if (config.solar_input === 'none') {
+    return {
+      en: 'Solar input is disabled (set Solar input to MQTT or HTTP).',
+      fr: "L'entrée solaire est désactivée (choisissez MQTT ou HTTP dans la configuration).",
+    };
+  }
+  if (config.solar_input === 'mqtt' && (!config.solar_mqtt_host || !config.solar_mqtt_topic)) {
+    return {
+      en: 'Solar MQTT needs a broker address and a topic.',
+      fr: "L'entrée solaire MQTT nécessite une adresse de broker et un topic.",
+    };
+  }
+  if (config.solar_input === 'http' && !config.solar_http_url) {
+    return {
+      en: 'Solar HTTP needs a URL.',
+      fr: "L'entrée solaire HTTP nécessite une URL.",
+    };
+  }
+  return config.solar_input === 'mqtt'
+    ? probeMqtt(config, timeoutMs)
+    : probeHttp(config, timeoutMs);
 }

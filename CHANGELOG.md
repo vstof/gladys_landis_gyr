@@ -2,6 +2,17 @@
 
 All notable changes to this integration are documented here.
 
+## [1.2.3]
+
+### Added
+
+- **Dedicated solar broker credentials**: "Solar broker username" and "Solar
+  broker password" for the solar MQTT subscription, independent of the meter's
+  MQTT credentials (leave empty to reuse them).
+- **"Test the solar input" action**: subscribes to the solar topic (or polls the
+  solar URL) for a few seconds and reports the first reading or the exact
+  failure — diagnostics no longer depend on the meter's "Test the connection".
+
 ## [1.2.2]
 
 ### Changed
